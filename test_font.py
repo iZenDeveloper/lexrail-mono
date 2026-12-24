@@ -69,7 +69,13 @@ TEST_CASES = [
         "Họ tên 4 âm tiết + SĐT dấu chấm + Email",
         "Chào anh Minh, em là Nguyễn Thị Thu Hà, SĐT 0987.654.321, email ha.ntt@congty.vn.",
         "Chào anh ████, em là ██████ ███ ███ ██, SĐT ████.███.███, email ████████████████.",
-        "Chào anh Tuấn, em là Trương Thu Kim An, SĐT 0980.381.694, email mf.syy@htslyd.as.",
+        "Chào anh Tuấn, em là Trương Thu Kim An, SĐT 0980.381.694, email ke.pvv@vnmail.vn.",
+    ),
+    (
+        "Email bảo toàn đuôi .vn/.com/.com.vn + hoán vị nguyên/phụ âm",
+        "Liên hệ bao.phg@fpt.vn, duc.lm@viettel.vn, an.le@gmail.com và info@vcb.com.vn.",
+        "Liên hệ ██████████████, █████████████████, ███████████████ và ███████████████.",
+        "Liên hệ deu.rkh@vtc.vn, gab.mn@mobifon.vn, ep.mi@yahoo.com và oppu@acb.com.vn.",
     ),
     (
         "CCCD 12 số vs Bẫy Mã đơn 12 số",

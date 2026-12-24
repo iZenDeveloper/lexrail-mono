@@ -99,6 +99,28 @@ lookup To_uhookabove { sub @VN_ALL_PII by uhookabove; } To_uhookabove;
 lookup To_uhornacute { sub @VN_ALL_PII by uhornacute; } To_uhornacute;
 lookup To_uhorntilde { sub @VN_ALL_PII by uhorntilde; } To_uhorntilde;
 lookup To_ygrave { sub @VN_ALL_PII by ygrave; } To_ygrave;
+lookup To_em_period { sub @EMAIL_CH_PII by period; } To_em_period;
+lookup To_em_a { sub @EMAIL_CH_PII by a; } To_em_a;
+lookup To_em_b { sub @EMAIL_CH_PII by b; } To_em_b;
+lookup To_em_c { sub @EMAIL_CH_PII by c; } To_em_c;
+lookup To_em_d { sub @EMAIL_CH_PII by d; } To_em_d;
+lookup To_em_e { sub @EMAIL_CH_PII by e; } To_em_e;
+lookup To_em_f { sub @EMAIL_CH_PII by f; } To_em_f;
+lookup To_em_g { sub @EMAIL_CH_PII by g; } To_em_g;
+lookup To_em_h { sub @EMAIL_CH_PII by h; } To_em_h;
+lookup To_em_i { sub @EMAIL_CH_PII by i; } To_em_i;
+lookup To_em_k { sub @EMAIL_CH_PII by k; } To_em_k;
+lookup To_em_l { sub @EMAIL_CH_PII by l; } To_em_l;
+lookup To_em_m { sub @EMAIL_CH_PII by m; } To_em_m;
+lookup To_em_n { sub @EMAIL_CH_PII by n; } To_em_n;
+lookup To_em_o { sub @EMAIL_CH_PII by o; } To_em_o;
+lookup To_em_p { sub @EMAIL_CH_PII by p; } To_em_p;
+lookup To_em_r { sub @EMAIL_CH_PII by r; } To_em_r;
+lookup To_em_t { sub @EMAIL_CH_PII by t; } To_em_t;
+lookup To_em_u { sub @EMAIL_CH_PII by u; } To_em_u;
+lookup To_em_v { sub @EMAIL_CH_PII by v; } To_em_v;
+lookup To_em_y { sub @EMAIL_CH_PII by y; } To_em_y;
+lookup To_em_z { sub @EMAIL_CH_PII by z; } To_em_z;
 
 feature calt {
   lookup InhibitGeoOrg1 {

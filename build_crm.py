@@ -65,7 +65,7 @@ CUSTOMERS = [
         "name": "Lê Minh Đức",
         "phone": "0903.456.789",
         "email": "duc.lm@viettel.vn",
-        "id_bank": "CCCD: 079095083412\nThẻ 4111 1111 1111 1111",
+        "id_bank": "CCCD: 079095083412\nThẻ 4532 8190 4421 7638",
         "extra": "Xe tải: 51G-88888\nChi nhánh TP. Hồ Chí Minh",
     },
 ]
@@ -378,7 +378,7 @@ def main():
         "Nguyễn Thị Thu Hà", "0987.654.321", "ha.ntt@congty.vn", "079094012839", "0011001234567",
         "Phạm Hoàng Gia Bảo", "912-345-678", "bao.phg@fpt.vn", "001092045678", "9704-2209-1234-5678",
         "Trần Quang Huy", "3856-1234", "huy.tq@vnpt.vn", "036088019283", "204918273645",
-        "Lê Minh Đức", "0903.456.789", "duc.lm@viettel.vn", "079095083412", "4111 1111 1111 1111",
+        "Lê Minh Đức", "0903.456.789", "duc.lm@viettel.vn", "079095083412", "4532 8190 4421 7638",
         "Nguyễn Trãi", "Bích Ngọc", "Lexrail", "honeypot", "spoof", "Spoof",
     ]
     for s in forbidden:

@@ -36,7 +36,7 @@ Cả 3 biến thể đều có tên họ font riêng biệt, có thể cài song
 ```text
 Gốc   : Gặp anh Nguyễn Trãi tại đường Nguyễn Trãi. SĐT: 0987.654.321 | CCCD: 079094012839 | Mã đơn: 079094012839 | Email: duc@fpt.vn.
 Mask  : Gặp anh ██████ ████ tại đường Nguyễn Trãi. SĐT: ████.███.███ | CCCD: ████████████ | Mã đơn: 079094012839 | Email: ██████████.
-Spoof : Gặp anh Trương Khải tại đường Nguyễn Trãi. SĐT: 0980.381.694 | CCCD: 079021749562 | Mã đơn: 079094012839 | Email: izh@kuy.as.
+Spoof : Gặp anh Trương Khải tại đường Nguyễn Trãi. SĐT: 0980.381.694 | CCCD: 079021749562 | Mã đơn: 079094012839 | Email: gab@vtc.vn.
 ```
 
 ---

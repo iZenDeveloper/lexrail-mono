@@ -471,12 +471,41 @@ def build_font(variant="default"):
     fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
     fea.append("  } PropagateNameSyllable4;")
 
-    # Pre-declare single-sub target lookups used by Spoof Vietnamese syllable swaps (needed before calt for spoof variant)
+    # Pre-declare single-sub target lookups used by Spoof Vietnamese syllable swaps & Email domain/TLD swaps
     target_chars = sorted(set("".join(SPOOF_WORD_MAP.values())))
     for ch in target_chars:
         g_dst = cmap[ord(ch)]
         fea.append(f"lookup To_{g_dst} {{ sub @VN_ALL_PII by {g_dst}; }} To_{g_dst};")
+
+    EMAIL_DOMAIN_SWAPS = {
+        "gmail": "yahoo", "yahoo": "gmail",
+        "icloud": "proton", "proton": "icloud",
+        "outlook": "hotmail", "hotmail": "outlook",
+        "fpt": "vtc", "vtc": "fpt",
+        "vnpt": "vina", "vina": "vnpt",
+        "viettel": "mobifon", "mobifon": "viettel",
+        "congty": "vnmail", "vnmail": "congty",
+        "vcb": "acb", "acb": "vcb",
+        "bidv": "mbvn", "mbvn": "bidv",
+    }
+    EMAIL_TLDS = [
+        "com.vn", "edu.vn", "gov.vn", "org.vn", "net.vn",
+        "vn", "com", "net", "org", "edu", "gov", "io", "co", "ai", "dev", "app", "info", "biz",
+    ]
+    email_target_chars = sorted(set("".join(EMAIL_DOMAIN_SWAPS.values()) + "".join(EMAIL_TLDS)))
+    for ch in email_target_chars:
+        g_dst = cmap[ord(ch)]
+        fea.append(f"lookup To_em_{g_dst} {{ sub @EMAIL_CH_PII by {g_dst}; }} To_em_{g_dst};")
     fea.append("")
+
+    # Phonetic class-preserving email letter map (vowels->vowels, consonants->common consonants)
+    EMAIL_CHAR_SPOOF = {
+        "a": "e", "e": "i", "i": "o", "o": "u", "u": "a", "y": "i",
+        "b": "d", "d": "g", "g": "h", "h": "k", "k": "l", "l": "m",
+        "m": "n", "n": "p", "p": "r", "r": "s", "s": "t", "t": "v",
+        "v": "c", "c": "b",
+        "f": "p", "j": "k", "q": "t", "w": "v", "x": "s", "z": "n",
+    }
 
     # Helper builder for Mask and Spoof lookup bodies (reused in calt for standalone variants and ss01/ss02 for default)
     def append_mask_lookup(lines, indent="  "):
@@ -497,6 +526,24 @@ def build_font(variant="default"):
             lines.append(f"{indent}  sub {' '.join(parts)};")
         lines.append(f"{indent}}} SpoofVNSyllables;")
 
+        # Swap common email domains (exact-length) and preserve authentic TLDs (.vn, .com, .com.vn, etc.)
+        lines.append(f"{indent}lookup SpoofEmailDomains {{")
+        for src, dst in EMAIL_DOMAIN_SWAPS.items():
+            if len(src) != len(dst):
+                continue
+            parts = []
+            for s_ch, d_ch in zip(src, dst):
+                s_g = cmap[ord(s_ch)] + ".pii_email"
+                d_g = cmap[ord(d_ch)]
+                parts.append(f"{s_g}' lookup To_em_{d_g}")
+            lines.append(f"{indent}  sub {at_g}.pii_email {' '.join(parts)} {dot_g}.pii_email;")
+        for tld in EMAIL_TLDS:
+            ign_parts = [f"{cmap[ord(tld[0])]}.pii_email'"] + [f"{cmap[ord(c)]}.pii_email" for c in tld[1:]]
+            lines.append(f"{indent}  ignore sub {dot_g}.pii_email {' '.join(ign_parts)} @EMAIL_CH_PII;")
+            parts = [f"{cmap[ord(c)]}.pii_email' lookup To_em_{cmap[ord(c)]}" for c in tld]
+            lines.append(f"{indent}  sub {dot_g}.pii_email {' '.join(parts)};")
+        lines.append(f"{indent}}} SpoofEmailDomains;")
+
         lines.append(f"{indent}lookup SpoofFallbackLetters {{")
         for d in DIGITS:
             dg = cmap[ord(d)]
@@ -509,16 +556,13 @@ def build_font(variant="default"):
             lines.append(f"{indent}  sub {cmap[ord(a)]}.pii_name by {cmap[ord(b)]};")
         for a, b in zip(VN_LOWER, lower_rot):
             lines.append(f"{indent}  sub {cmap[ord(a)]}.pii_name by {cmap[ord(b)]};")
-        alpha_lo = "abcdefghijklmnopqrstuvwxyz"
-        alpha_hi = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         lines.append(f"{indent}  sub {at_g}.pii_email by {at_g};")
         lines.append(f"{indent}  sub {dot_g}.pii_email by {dot_g};")
         lines.append(f"{indent}  sub {dash_g}.pii_email by {dash_g};")
         lines.append(f"{indent}  sub {cmap[ord('_')]}.pii_email by {cmap[ord('_')]};")
-        for i, ch in enumerate(alpha_lo):
-            lines.append(f"{indent}  sub {cmap[ord(ch)]}.pii_email by {cmap[ord(alpha_lo[(i + 5) % 26])]};")
-        for i, ch in enumerate(alpha_hi):
-            lines.append(f"{indent}  sub {cmap[ord(ch)]}.pii_email by {cmap[ord(alpha_hi[(i + 5) % 26])]};")
+        for ch, dst_ch in EMAIL_CHAR_SPOOF.items():
+            lines.append(f"{indent}  sub {cmap[ord(ch)]}.pii_email by {cmap[ord(dst_ch)]};")
+            lines.append(f"{indent}  sub {cmap[ord(ch.upper())]}.pii_email by {cmap[ord(dst_ch.upper())]};")
         for d in DIGITS:
             lines.append(f"{indent}  sub {cmap[ord(d)]}.pii_email by {cmap[ord(DIGIT_SPOOF[d])]};")
         lines.append(f"{indent}}} SpoofFallbackLetters;")
