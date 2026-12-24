@@ -39,8 +39,16 @@ GIVENS = [
 ]
 
 
-def main():
-    font = TTFont(str(FONT_PATH))
+DIST_DIR = Path(__file__).resolve().parent / "dist"
+MASK_FONTS = {
+    "mono": DIST_DIR / "LexrailMono-Mask.ttf",
+    "sans": DIST_DIR / "LexrailSans-Mask.ttf",
+    "viet": DIST_DIR / "LexrailViet-Mask.ttf",
+}
+
+
+def scan_font(font_path):
+    font = TTFont(str(font_path))
     cm = font.getBestCmap()
     mask_gid = font.getGlyphID(cm[ord("█")])
     space_gid = font.getGlyphID(cm[0x20])
@@ -48,7 +56,6 @@ def main():
     allowed_names = {order[mask_gid], order[space_gid], f"gid{mask_gid}", f"gid{space_gid}"}
 
     names = [f"{s} {m} {g}" for s in SURNAMES for m in MIDDLES for g in GIVENS]
-    # Also include 40 "[Họ] Việt Nam" + tricky 4-syllable names
     extra = [f"{s} Việt Nam" for s in SURNAMES] + [
         "Nguyễn Thị Như Ý",
         "Nguyễn Tiến Thành Công",
@@ -60,10 +67,9 @@ def main():
         "Trần Đại Hòa Bình",
     ]
     all_names = names + extra
-    print(f"Scanning {len(all_names):,} Vietnamese full names via hb-shape ({FONT_PATH.name})...")
+    print(f"Scanning {len(all_names):,} Vietnamese full names via hb-shape ({font_path.name})...")
 
     t0 = time.perf_counter()
-    # Chunk in batches of 20,000 for low memory & fast piping
     INTENTIONAL_SAFE = {"Hồ Chí Minh"}
     leaks = []
     preserved_safe = 0
@@ -71,7 +77,7 @@ def main():
     for i in range(0, len(all_names), batch_size):
         chunk = all_names[i : i + batch_size]
         out = subprocess.check_output(
-            ["hb-shape", str(FONT_PATH), "--no-positions", "--no-clusters"],
+            ["hb-shape", str(font_path), "--no-positions", "--no-clusters"],
             input="\n".join(chunk) + "\n",
             text=True,
         )
@@ -89,14 +95,25 @@ def main():
     checked_people = len(all_names) - len(INTENTIONAL_SAFE)
     pct = 100.0 * (checked_people - len(leaks)) / checked_people
     print(
-        f"Done in {dt:.2f}s: {checked_people - len(leaks):,}/{checked_people:,} person names masked "
+        f"  Done in {dt:.2f}s: {checked_people - len(leaks):,}/{checked_people:,} person names masked "
         f"({pct:.3f}%), intentional safe preserved={preserved_safe}/{len(INTENTIONAL_SAFE)}, leaks={len(leaks)}"
     )
     if leaks or preserved_safe != len(INTENTIONAL_SAFE):
         for name, line in leaks[:20]:
             print(f"  LEAK: {name!r} -> {line}")
+        return False
+    return True
+
+
+def main():
+    sel = [a for a in sys.argv[1:] if a in MASK_FONTS] or list(MASK_FONTS.keys())
+    all_ok = True
+    for fk in sel:
+        if not scan_font(MASK_FONTS[fk]):
+            all_ok = False
+    if not all_ok:
         sys.exit(1)
-    print("PASS: 0 leaked person names across entire 84K+ exhaustive sweep!")
+    print(f"PASS: 0 leaked person names across {len(sel)} font families!")
 
 
 if __name__ == "__main__":

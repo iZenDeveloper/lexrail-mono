@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-Lexrail Mono OpenType Font Compiler (Target B)
+Lexrail OpenType Privacy Font Compiler
 Compiles Vietnamese PII detection, negative-context inhibition (street/school/order traps),
 visual highlighting (calt), solid-block masking (ss01 / standalone Mask), and Vietnamese
-length-preserving spoofing (ss02 / standalone Spoof) directly into an OpenType GSUB font (.ttf + .woff2).
+length-preserving spoofing (ss02 / standalone Spoof) directly into OpenType GSUB fonts (.ttf + .woff2).
 
-Base font: Liberation Mono Regular (SIL Open Font License 1.1, 100% Vietnamese NFC coverage).
+Supported typeface families (all SIL Open Font License 1.1, 100% Vietnamese NFC coverage):
+  - mono : Lexrail Mono (Monospace, based on Liberation Mono)
+  - sans : Lexrail Sans (Neo-grotesque UI Sans, based on Inter)
+  - viet : Lexrail Viet (Vietnamese Geometric Sans, based on Be Vietnam Pro)
+
 Zero JavaScript required at runtime — runs inside the browser/OS HarfBuzz/CoreText text shaper.
 """
 
@@ -18,14 +22,37 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 from fontTools.subset import Subsetter, Options
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
-BASE_FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
-OUT_DIR = Path(__file__).resolve().parent / "dist"
-OUT_TTF = OUT_DIR / "LexrailMono.ttf"
-OUT_WOFF2 = OUT_DIR / "LexrailMono.woff2"
-OUT_FEA = OUT_DIR / "LexrailMono.fea"
+REPO_DIR = Path(__file__).resolve().parent
+VENDOR_DIR = REPO_DIR / "vendor"
+OUT_DIR = REPO_DIR / "dist"
+
+FAMILIES = {
+    "mono": {
+        "base_font": "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "display_family": "Lexrail Mono",
+        "ps_prefix": "LexrailMono",
+        "file_prefix": "LexrailMono",
+        "keep_kern": False,
+    },
+    "sans": {
+        "base_font": str(VENDOR_DIR / "Inter-Regular.ttf"),
+        "display_family": "Lexrail Sans",
+        "ps_prefix": "LexrailSans",
+        "file_prefix": "LexrailSans",
+        "keep_kern": True,
+    },
+    "viet": {
+        "base_font": str(VENDOR_DIR / "BeVietnamPro-Regular.ttf"),
+        "display_family": "Lexrail Viet",
+        "ps_prefix": "LexrailViet",
+        "file_prefix": "LexrailViet",
+        "keep_kern": True,
+    },
+}
 
 # Full Vietnamese NFC alphabet + ASCII printable + mask block
 VN_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ"
@@ -188,7 +215,7 @@ DIGIT_SPOOF = {"0": "7", "1": "4", "2": "9", "3": "6", "4": "1", "5": "8", "6": 
 
 
 def clone_glyph_with_underline(font, src_name, dst_name, add_bar=False):
-    """Clone a TrueType glyph (and optionally add a crisp bottom underline bar for calt highlight)."""
+    """Clone a TrueType glyph (decomposing composites & adding a UPEM-scaled underline bar for calt highlight)."""
     glyf = font["glyf"]
     hmtx = font["hmtx"]
     src_g = glyf[src_name]
@@ -199,62 +226,121 @@ def clone_glyph_with_underline(font, src_name, dst_name, add_bar=False):
         hmtx[dst_name] = (adv, lsb)
         return
 
-    # Build composite or combined contour glyph with a crisp underline bar at y = -230..-130
-    pen = TTGlyphPen(font.getGlyphSet())
+    upem = font["head"].unitsPerEm
+    gset = font.getGlyphSet()
+    # Always decompose composites before appending contours (TrueType forbids hybrid composite+contour glyphs)
+    rec = DecomposingRecordingPen(gset)
     if src_g.numberOfContours != 0:
-        src_g.draw(pen, glyf)
-    # Add underline bar spanning full monospace cell width
-    x0, x1 = 40, adv - 40
-    y0, y1 = -240, -140
+        gset[src_name].draw(rec)
+
+    pen = TTGlyphPen(None)
+    rec.replay(pen)
+
+    # Crisp clockwise underline bar scaled to unitsPerEm, adapting cleanly to narrow proportional glyphs (i, l, .)
+    margin = min(int(round(0.02 * upem)), max(0, int(round(0.12 * adv))))
+    x0 = margin
+    x1 = max(x0 + max(10, int(round(0.08 * upem))), adv - margin)
+    y0 = int(round(-0.125 * upem))
+    y1 = int(round(-0.070 * upem))
     pen.moveTo((x0, y0))
-    pen.lineTo((x1, y0))
-    pen.lineTo((x1, y1))
     pen.lineTo((x0, y1))
+    pen.lineTo((x1, y1))
+    pen.lineTo((x1, y0))
     pen.closePath()
+
     new_g = pen.glyph()
+    new_g.recalcBounds(glyf)
     glyf[dst_name] = new_g
-    hmtx[dst_name] = (adv, lsb)
+    new_lsb = new_g.xMin if new_g.numberOfContours > 0 else lsb
+    hmtx[dst_name] = (adv, new_lsb)
+
+
+def ensure_mask_glyph(font):
+    """Ensure U+2588 (FULL BLOCK █) exists in the font; synthesize a clean solid redaction block if missing."""
+    cmap = font.getBestCmap()
+    if 0x2588 in cmap:
+        return cmap[0x2588]
+
+    upem = font["head"].unitsPerEm
+    glyf = font["glyf"]
+    hmtx = font["hmtx"]
+    glyph_order = list(font.getGlyphOrder())
+
+    gname = "uni2588"
+    adv = int(round(0.56 * upem))
+    y0 = int(round(-0.14 * upem))
+    y1 = int(round(0.78 * upem))
+
+    # Clockwise TrueType outer contour spanning full advance width for seamless solid redaction bars
+    pen = TTGlyphPen(None)
+    pen.moveTo((0, y0))
+    pen.lineTo((0, y1))
+    pen.lineTo((adv, y1))
+    pen.lineTo((adv, y0))
+    pen.closePath()
+    g = pen.glyph()
+    g.recalcBounds(glyf)
+
+    glyf[gname] = g
+    hmtx[gname] = (adv, 0)
+    if gname not in glyph_order:
+        glyph_order.append(gname)
+        font.setGlyphOrder(glyph_order)
+
+    for sub in font["cmap"].tables:
+        if sub.isUnicode():
+            sub.cmap[0x2588] = gname
+    return gname
 
 
 def gname_seq(cmap, word, suffix="", space_tok="@SPACE"):
     return " ".join(space_tok if ch == " " else cmap[ord(ch)] + suffix for ch in word)
 
 
-def build_font(variant="default"):
+def build_font(variant="default", family="mono"):
     """
-    Build one variant of Lexrail Mono:
-      - 'default': calt = Highlight underline, ss01 = Mask, ss02 = Spoof
-      - 'mask':    calt = Auto Mask (████) immediately without needing ss01!
-      - 'spoof':   calt = Auto Spoof (Vietnamese fake names/numbers) immediately without needing ss02!
+    Build one variant of a Lexrail privacy font family:
+      - family  : 'mono' (Lexrail Mono), 'sans' (Lexrail Sans / Inter-style), 'viet' (Lexrail Viet / Be Vietnam Pro-style)
+      - variant :
+          'default' -> calt = Highlight underline, ss01 = Mask, ss02 = Spoof
+          'mask'    -> calt = Auto Mask (████) immediately without needing ss01
+          'spoof'   -> calt = Auto Spoof (Vietnamese fake names/numbers) immediately without needing ss02
     """
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fam = FAMILIES[family]
+    base_font_path = fam["base_font"]
+    disp = fam["display_family"]
+    ps_pre = fam["ps_prefix"]
+    file_pre = fam["file_prefix"]
+
     variant_meta = {
-        "default": ("Lexrail Mono",       "LexrailMono-Regular",      "LexrailMono"),
-        "mask":    ("Lexrail Mono Mask",  "LexrailMonoMask-Regular",  "LexrailMono-Mask"),
-        "spoof":   ("Lexrail Mono Spoof", "LexrailMonoSpoof-Regular", "LexrailMono-Spoof"),
+        "default": (disp,            f"{ps_pre}-Regular",      file_pre),
+        "mask":    (f"{disp} Mask",  f"{ps_pre}Mask-Regular",  f"{file_pre}-Mask"),
+        "spoof":   (f"{disp} Spoof", f"{ps_pre}Spoof-Regular", f"{file_pre}-Spoof"),
     }
     family_name, ps_name, file_stem = variant_meta[variant]
     out_ttf = OUT_DIR / f"{file_stem}.ttf"
     out_woff2 = OUT_DIR / f"{file_stem}.woff2"
     out_fea = OUT_DIR / f"{file_stem}.fea"
 
-    print(f"\n[{variant.upper()}] Loading base font: {BASE_FONT_PATH}")
-    font = TTFont(BASE_FONT_PATH)
+    print(f"\n[{family.upper()}:{variant.upper()}] Loading base font: {base_font_path}")
+    font = TTFont(base_font_path)
 
     # 1. Subset base font to ASCII + full Vietnamese NFC + mask block so WOFF2 stays ultra-compact
     options = Options()
-    options.layout_features = []  # We replace GSUB completely
+    options.layout_features = ["kern"] if fam["keep_kern"] else []
     options.glyph_names = True    # Preserve readable .pii_* / .safe names
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6]
     subsetter = Subsetter(options=options)
     subsetter.populate(text=SUBSET_TEXT)
     subsetter.subset(font)
 
-    for tbl in ("GSUB", "GPOS", "GDEF"):
+    drop_tables = ("GSUB", "GDEF") if fam["keep_kern"] else ("GSUB", "GPOS", "GDEF")
+    for tbl in drop_tables:
         if tbl in font:
             del font[tbl]
 
-    # Set distinct font family names so all 3 variants can be installed side-by-side on Windows/macOS/Linux
+    # Set distinct OFL-compliant font family names so all 9 fonts install cleanly side-by-side
     name_tbl = font["name"]
     for rec in name_tbl.names:
         if rec.nameID in (1, 4):
@@ -262,12 +348,14 @@ def build_font(variant="default"):
         elif rec.nameID == 6:
             rec.string = ps_name.encode(rec.getEncoding())
         elif rec.nameID == 3:
-            rec.string = f"{file_stem}-0.5.0".encode(rec.getEncoding())
+            rec.string = f"{file_stem}-0.6.0".encode(rec.getEncoding())
+        elif rec.nameID == 5:
+            rec.string = "Version 0.6.0".encode(rec.getEncoding())
 
+    mask_g = ensure_mask_glyph(font)
     cmap = font.getBestCmap()
     space_gs = list(dict.fromkeys([cmap[0x20], cmap.get(0xA0, cmap[0x20])]))
     space_g = "@SPACE"
-    mask_g = cmap[ord("█")]
     at_g = cmap[ord("@")]
     dot_g = cmap[ord(".")]
     dash_g = cmap[ord("-")]
@@ -731,6 +819,15 @@ def build_font(variant="default"):
 
 
 if __name__ == "__main__":
-    variants = sys.argv[1:] or ["default", "mask", "spoof"]
-    for v in variants:
-        build_font(v)
+    all_families = list(FAMILIES.keys())
+    all_variants = ["default", "mask", "spoof"]
+    args = sys.argv[1:]
+    sel_families = [a for a in args if a in FAMILIES] or all_families
+    sel_variants = [a for a in args if a in all_variants] or all_variants
+    unknown = [a for a in args if a not in FAMILIES and a not in all_variants]
+    if unknown:
+        print(f"Unknown argument(s): {unknown}. Use families {all_families} and/or variants {all_variants}.")
+        sys.exit(2)
+    for fam_key in sel_families:
+        for var_key in sel_variants:
+            build_font(variant=var_key, family=fam_key)

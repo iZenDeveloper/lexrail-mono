@@ -182,22 +182,34 @@ TEST_CASES = [
 ]
 
 
-def main():
-    rev, order = build_reverse_cmap(FONT_PATH)
-    rev_m, order_m = build_reverse_cmap(MASK_FONT_PATH)
-    rev_s, order_s = build_reverse_cmap(SPOOF_FONT_PATH)
+FAMILIES = {
+    "mono": ("Lexrail Mono", "LexrailMono"),
+    "sans": ("Lexrail Sans", "LexrailSans"),
+    "viet": ("Lexrail Viet", "LexrailViet"),
+}
+
+
+def run_family_tests(fam_key):
+    disp, prefix = FAMILIES[fam_key]
+    font_path = DIST_DIR / f"{prefix}.ttf"
+    mask_path = DIST_DIR / f"{prefix}-Mask.ttf"
+    spoof_path = DIST_DIR / f"{prefix}-Spoof.ttf"
+
+    rev, order = build_reverse_cmap(font_path)
+    rev_m, order_m = build_reverse_cmap(mask_path)
+    rev_s, order_s = build_reverse_cmap(spoof_path)
     passed = 0
     failed = 0
 
-    print(f"=== HarfBuzz Shaping Tests: Lexrail Mono (3 variants) ===\n")
+    print(f"=== HarfBuzz Shaping Tests: {disp} ({prefix} — 3 variants) ===\n")
     for title, text, exp_mask, exp_spoof in TEST_CASES:
-        orig, _, orig_tags = shape_to_text(FONT_PATH, rev, order, text, "-calt,-ss01,-ss02")
-        hl, _, hl_tags = shape_to_text(FONT_PATH, rev, order, text, "+calt,-ss01,-ss02")
-        masked, _, _ = shape_to_text(FONT_PATH, rev, order, text, "+calt,+ss01,-ss02")
-        spoofed, _, _ = shape_to_text(FONT_PATH, rev, order, text, "+calt,+ss02,-ss01")
+        orig, _, orig_tags = shape_to_text(font_path, rev, order, text, "-calt,-ss01,-ss02")
+        hl, _, hl_tags = shape_to_text(font_path, rev, order, text, "+calt,-ss01,-ss02")
+        masked, _, _ = shape_to_text(font_path, rev, order, text, "+calt,+ss01,-ss02")
+        spoofed, _, _ = shape_to_text(font_path, rev, order, text, "+calt,+ss02,-ss01")
         # Verify standalone variants with ZERO --features flags (default calt!)
-        standalone_mask, _, _ = shape_to_text(MASK_FONT_PATH, rev_m, order_m, text, None)
-        standalone_spoof, _, _ = shape_to_text(SPOOF_FONT_PATH, rev_s, order_s, text, None)
+        standalone_mask, _, _ = shape_to_text(mask_path, rev_m, order_m, text, None)
+        standalone_spoof, _, _ = shape_to_text(spoof_path, rev_s, order_s, text, None)
 
         ok_orig = orig == text and orig_tags == 0
         ok_mask = masked == exp_mask and standalone_mask == exp_mask
@@ -205,15 +217,18 @@ def main():
         ok = ok_orig and ok_mask and ok_spoof
 
         status = "PASS" if ok else "FAIL"
-        print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
-        print(f"  ORIG : {orig}")
-        print(f"  MASK : {standalone_mask}")
-        if not ok_mask:
-            print(f"  EXP M: {exp_mask}")
-        print(f"  SPOOF: {standalone_spoof}")
-        if not ok_spoof:
-            print(f"  EXP S: {exp_spoof}")
-        print()
+        if not ok:
+            print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
+            print(f"  ORIG : {orig}")
+            print(f"  MASK : {standalone_mask}")
+            if not ok_mask:
+                print(f"  EXP M: {exp_mask}")
+            print(f"  SPOOF: {standalone_spoof}")
+            if not ok_spoof:
+                print(f"  EXP S: {exp_spoof}")
+            print()
+        else:
+            print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
 
         if ok:
             passed += 1
@@ -224,12 +239,24 @@ def main():
     t0 = time.perf_counter()
     for _ in range(20):
         subprocess.run(
-            ["hb-shape", str(SPOOF_FONT_PATH), "--no-positions"],
+            ["hb-shape", str(spoof_path), "--no-positions"],
             input=batch, text=True, stdout=subprocess.DEVNULL, check=True
         )
     elapsed_ms = (time.perf_counter() - t0) * 1000
-    print(f"Summary: {passed}/{passed + failed} passed (all 3 variants) | 20 batches (120 lines incl. CLI startup): {elapsed_ms:.1f} ms")
-    sys.exit(0 if failed == 0 else 1)
+    print(f"\n[{disp}] Summary: {passed}/{passed + failed} passed (all 3 variants) | 20 batches: {elapsed_ms:.1f} ms\n")
+    return passed, failed
+
+
+def main():
+    sel = [a for a in sys.argv[1:] if a in FAMILIES] or list(FAMILIES.keys())
+    total_passed = 0
+    total_failed = 0
+    for fk in sel:
+        p, f = run_family_tests(fk)
+        total_passed += p
+        total_failed += f
+    print(f"ALL FAMILIES TOTAL: {total_passed}/{total_passed + total_failed} passed across {len(sel)} families ({len(sel) * 3} font variants)")
+    sys.exit(0 if total_failed == 0 else 1)
 
 
 if __name__ == "__main__":

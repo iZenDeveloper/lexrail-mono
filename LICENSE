@@ -1,7 +1,13 @@
-Copyright (c) 2026 Lexrail Mono Authors (iZenDeveloper)
-Based on Liberation Mono:
-  Digitized data copyright (c) 2010 Google Corporation with Reserved Font Names Arimo, Tinos and Cousine.
-  Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+Copyright (c) 2026 Lexrail Font Authors (iZenDeveloper)
+
+Based on the following SIL Open Font License 1.1 typefaces:
+- Liberation Mono (used in Lexrail Mono):
+    Digitized data copyright (c) 2010 Google Corporation with Reserved Font Names Arimo, Tinos and Cousine.
+    Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+- Inter (used in Lexrail Sans):
+    Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) with Reserved Font Name Inter.
+- Be Vietnam Pro (used in Lexrail Viet):
+    Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro) with Reserved Font Name Be Vietnam.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

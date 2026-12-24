@@ -20,7 +20,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lexrail Mono — Demo OpenType GSUB + Làm nhiễu DOM (PUA)</title>
+  <title>Lexrail Fonts — Demo OpenType GSUB (Inter / Be Vietnam / Mono) + Làm nhiễu DOM</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -209,28 +209,41 @@ TEMPLATE = r"""<!DOCTYPE html>
     <header>
       <div>
         <div class="title-row">
-          <h1>Lexrail Mono — Demo OpenType GSUB + Làm nhiễu DOM (PUA)</h1>
+          <h1>Lexrail — Demo OpenType GSUB (Inter · Be Vietnam · Mono)</h1>
           <span id="font-status" class="badge">Đang khởi tạo font...</span>
           <span id="key-badge" class="badge">🔑 Khóa phiên: ...</span>
         </div>
         <p class="subtitle">
-          <strong>Tầng 1 (OpenType GSUB):</strong> che/đánh lạc hướng PII trên tầng hiển thị.
-          <strong>Tầng 2 (PUA Obfuscation):</strong> xáo trộn bảng <code>cmap</code> theo phiên bằng <code>crypto.getRandomValues</code> để gây khó cho bot đọc DOM/ARIA đơn giản <em>(không phải mã hóa mật mã — không đưa dữ liệu thật lên client)</em>.
+          <strong>3 họ chữ OpenType GSUB:</strong> <code>Lexrail Sans</code> (kiểu Inter), <code>Lexrail Viet</code> (kiểu Be Vietnam Pro), <code>Lexrail Mono</code> (monospace).
+          <strong>Tầng 2 (PUA Obfuscation):</strong> xáo trộn bảng <code>cmap</code> theo phiên để gây khó cho bot đọc DOM/ARIA đơn giản <em>(không phải mã hóa mật mã — không đưa dữ liệu thật lên client)</em>.
         </p>
       </div>
       <div class="dl-links">
-        <button type="button" id="dl-mask" class="dl-btn">⬇ Mask.ttf</button>
-        <button type="button" id="dl-spoof" class="dl-btn">⬇ Spoof.ttf</button>
-        <button type="button" id="dl-default" class="dl-btn">⬇ Highlight.ttf</button>
+        <button type="button" id="dl-mask" class="dl-btn">⬇ LexrailSans-Mask.ttf</button>
+        <button type="button" id="dl-spoof" class="dl-btn">⬇ LexrailSans-Spoof.ttf</button>
+        <button type="button" id="dl-default" class="dl-btn">⬇ LexrailSans.ttf</button>
       </div>
     </header>
 
-    <!-- Dual-Layer Controls -->
+    <!-- Typeface & Dual-Layer Controls -->
     <section class="card">
       <div class="layer-row">
         <div>
+          <div class="layer-label">Kiểu chữ (Typeface · 9 biến thể OpenType GSUB)</div>
+          <div class="btn-group" role="group" aria-label="Chọn kiểu chữ Lexrail">
+            <button type="button" data-family="sans" class="fam-btn active">Lexrail Sans (kiểu Inter)</button>
+            <button type="button" data-family="viet" class="fam-btn">Lexrail Viet (kiểu Be Vietnam)</button>
+            <button type="button" data-family="mono" class="fam-btn">Lexrail Mono (Code)</button>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="layer-row">
+        <div>
           <div class="layer-label">Tầng 1 · Che / Đánh lạc hướng thị giác (OpenType GSUB)</div>
-          <div class="btn-group" role="group" aria-label="Chế độ hiển thị Lexrail Mono">
+          <div class="btn-group" role="group" aria-label="Chế độ hiển thị Lexrail">
             <button type="button" data-visual="mask" class="vis-btn active">Mask (Che ████)</button>
             <button type="button" data-visual="spoof" class="vis-btn">Spoof (Giả mạo VN)</button>
             <button type="button" data-visual="highlight" class="vis-btn">Highlight (Gạch chân)</button>
@@ -332,10 +345,33 @@ TEMPLATE = r"""<!DOCTYPE html>
     // --- Embedded Lexrail Cipher engine (anti-dom/lexrail-cipher.js) ---
     @@LEXRAIL_CIPHER_JS@@
 
-    // --- Embedded gzipped Lexrail Mono TTF binaries (~38-40 KB each) ---
-    const MASK_TTF_GZ_B64 = "@@MASK_TTF_GZ_B64@@";
-    const SPOOF_TTF_GZ_B64 = "@@SPOOF_TTF_GZ_B64@@";
-    const DEFAULT_TTF_GZ_B64 = "@@DEFAULT_TTF_GZ_B64@@";
+    // --- Embedded gzipped Lexrail TTF binaries (3 typeface families x 3 variants) ---
+    const FONT_BUNDLES = {
+      sans: {
+        label: "Lexrail Sans",
+        fallback: "sans-serif",
+        prefix: "LexrailSans",
+        mask: "@@SANS_MASK_GZ_B64@@",
+        spoof: "@@SANS_SPOOF_GZ_B64@@",
+        default: "@@SANS_DEFAULT_GZ_B64@@",
+      },
+      viet: {
+        label: "Lexrail Viet",
+        fallback: "sans-serif",
+        prefix: "LexrailViet",
+        mask: "@@VIET_MASK_GZ_B64@@",
+        spoof: "@@VIET_SPOOF_GZ_B64@@",
+        default: "@@VIET_DEFAULT_GZ_B64@@",
+      },
+      mono: {
+        label: "Lexrail Mono",
+        fallback: "monospace",
+        prefix: "LexrailMono",
+        mask: "@@MONO_MASK_GZ_B64@@",
+        spoof: "@@MONO_SPOOF_GZ_B64@@",
+        default: "@@MONO_DEFAULT_GZ_B64@@",
+      },
+    };
 
     const DEFAULT_TEXT = [
       "Gặp anh Nguyễn\u00A0Trãi tại đường\u00A0Nguyễn\u00A0Trãi, TP.\u00A0Hồ\u00A0Chí\u00A0Minh.",
@@ -357,15 +393,15 @@ TEMPLATE = r"""<!DOCTYPE html>
       { label: "Khôi phục mẫu", reset: true }
     ];
 
-    // Private in-memory Closure Vault (never attached to window, never persisted to DOM when locked!)
+    // Private in-memory Closure Vault
     let vaultText = DEFAULT_TEXT;
+    let activeFamily = "sans";   // sans | viet | mono
     let visualMode = "mask";     // mask | spoof | highlight | plain
     let antiDomEnabled = true;
     let pageLocked = false;
     let showUnicodeHex = false;
 
-    let rawFonts = null;         // { mask, spoof, default } Uint8Array
-    let baseCmap = null;
+    const familyCache = {};      // fam -> { raw: { mask, spoof, default }, baseCmap }
     let sessionKey = null;
     let cipherGen = 0;
     let activeCipherFaces = [];
@@ -375,6 +411,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     const inputCol = document.getElementById("input-col");
     const inputBox = document.getElementById("input-box");
     const editorGrid = document.getElementById("editor-grid");
+    const protectedTitle = document.getElementById("protected-title");
     const protectedView = document.getElementById("protected-view");
     const protectedBadge = document.getElementById("protected-mode-badge");
     const domDump = document.getElementById("dom-dump");
@@ -388,6 +425,10 @@ TEMPLATE = r"""<!DOCTYPE html>
     const btnLock = document.getElementById("btn-lock-input");
     const btnHexToggle = document.getElementById("btn-hex-toggle");
     const chipsWrap = document.getElementById("chips-wrap");
+    const dlMask = document.getElementById("dl-mask");
+    const dlSpoof = document.getElementById("dl-spoof");
+    const dlDefault = document.getElementById("dl-default");
+    const famBtns = [...document.querySelectorAll(".fam-btn")];
     const visBtns = [...document.querySelectorAll(".vis-btn")];
 
     async function gunzipBase64(b64) {
@@ -407,10 +448,39 @@ TEMPLATE = r"""<!DOCTYPE html>
       return ff;
     }
 
+    async function ensureFamilyLoaded(famKey) {
+      if (familyCache[famKey]) return familyCache[famKey];
+      const meta = FONT_BUNDLES[famKey];
+      fontStatus.textContent = `Đang nạp ${meta.label}...`;
+      fontStatus.className = "badge";
+      const [mask, spoof, def] = await Promise.all([
+        gunzipBase64(meta.mask),
+        gunzipBase64(meta.spoof),
+        gunzipBase64(meta.default),
+      ]);
+      const baseCmap = extractCmapFormat4(mask);
+      await Promise.all([
+        registerFont(`${meta.label} Mask`, mask),
+        registerFont(`${meta.label} Spoof`, spoof),
+        registerFont(`${meta.label}`, def),
+      ]);
+      familyCache[famKey] = { raw: { mask, spoof, default: def }, baseCmap };
+      return familyCache[famKey];
+    }
+
+    function updateDownloadLabels() {
+      const meta = FONT_BUNDLES[activeFamily];
+      dlMask.textContent = `⬇ ${meta.prefix}-Mask.ttf`;
+      dlSpoof.textContent = `⬇ ${meta.prefix}-Spoof.ttf`;
+      dlDefault.textContent = `⬇ ${meta.prefix}.ttf`;
+      protectedTitle.innerHTML = `<strong>2. Khung Hiển Thị ${meta.label}</strong>`;
+    }
+
     async function rotateSessionKey() {
-      if (!rawFonts || !baseCmap) return;
+      const entry = familyCache[activeFamily];
+      if (!entry) return;
       const t0 = performance.now();
-      sessionKey = createSessionKey(baseCmap);
+      sessionKey = createSessionKey(entry.baseCmap);
       cipherGen += 1;
 
       const nextMask = `LexrailCipherMask_${cipherGen}`;
@@ -418,12 +488,11 @@ TEMPLATE = r"""<!DOCTYPE html>
       const nextDefault = `LexrailCipherDefault_${cipherGen}`;
 
       const newFaces = await Promise.all([
-        registerFont(nextMask, buildCipherFontBytes(rawFonts.mask, sessionKey)),
-        registerFont(nextSpoof, buildCipherFontBytes(rawFonts.spoof, sessionKey)),
-        registerFont(nextDefault, buildCipherFontBytes(rawFonts.default, sessionKey)),
+        registerFont(nextMask, buildCipherFontBytes(entry.raw.mask, sessionKey)),
+        registerFont(nextSpoof, buildCipherFontBytes(entry.raw.spoof, sessionKey)),
+        registerFont(nextDefault, buildCipherFontBytes(entry.raw.default, sessionKey)),
       ]);
 
-      // Clean up old cipher FontFaces after new ones are loaded
       for (const old of activeCipherFaces) document.fonts.delete(old);
       activeCipherFaces = newFaces;
 
@@ -431,6 +500,23 @@ TEMPLATE = r"""<!DOCTYPE html>
       keyBadge.textContent = `🔑 Khóa phiên: #${sessionKey.fingerprint} (${dt} ms)`;
       keyBadge.className = "badge ok";
       renderProtected();
+    }
+
+    async function switchFamily(famKey) {
+      activeFamily = famKey;
+      famBtns.forEach((x) => x.classList.toggle("active", x.dataset.family === famKey));
+      updateDownloadLabels();
+      try {
+        await ensureFamilyLoaded(famKey);
+        const meta = FONT_BUNDLES[famKey];
+        fontStatus.textContent = `✓ Đã nạp ${meta.label}`;
+        fontStatus.className = "badge ok";
+        await rotateSessionKey();
+      } catch (err) {
+        fontStatus.textContent = "⚠ Lỗi nạp font: " + err.message;
+        fontStatus.className = "badge warn";
+        renderProtected();
+      }
     }
 
     function detectLeakedPii(domText) {
@@ -462,19 +548,19 @@ TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function applyProtectedFont() {
+      const meta = FONT_BUNDLES[activeFamily];
       const useCipher = antiDomEnabled && sessionKey && cipherGen > 0;
       const g = cipherGen;
       let fam;
       let shaping = true;
       if (visualMode === "mask") {
-        fam = useCipher ? `"LexrailCipherMask_${g}", monospace` : `"Lexrail Mono Mask", monospace`;
+        fam = useCipher ? `"LexrailCipherMask_${g}", ${meta.fallback}` : `"${meta.label} Mask", ${meta.fallback}`;
       } else if (visualMode === "spoof") {
-        fam = useCipher ? `"LexrailCipherSpoof_${g}", monospace` : `"Lexrail Mono Spoof", monospace`;
+        fam = useCipher ? `"LexrailCipherSpoof_${g}", ${meta.fallback}` : `"${meta.label} Spoof", ${meta.fallback}`;
       } else if (visualMode === "highlight") {
-        fam = useCipher ? `"LexrailCipherDefault_${g}", monospace` : `"Lexrail Mono", monospace`;
+        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${meta.label}", ${meta.fallback}`;
       } else {
-        // Plain readable on screen, still PUA-obfuscated in DOM if Anti-DOM is ON!
-        fam = useCipher ? `"LexrailCipherDefault_${g}", monospace` : `ui-monospace, SFMono-Regular, Menlo, monospace`;
+        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${meta.label}", ${meta.fallback}`;
         shaping = false;
       }
       protectedView.style.fontFamily = fam;
@@ -486,14 +572,15 @@ TEMPLATE = r"""<!DOCTYPE html>
 
     function renderProtected() {
       applyProtectedFont();
+      const meta = FONT_BUNDLES[activeFamily];
       const domString = (antiDomEnabled && sessionKey) ? sessionKey.encode(vaultText) : vaultText;
       protectedView.textContent = domString;
 
       const visLabels = { mask: "Mask", spoof: "Spoof", highlight: "Highlight", plain: "Chữ thường" };
-      protectedBadge.textContent = `Vision: ${visLabels[visualMode]} · DOM: ${antiDomEnabled ? "PUA Cipher" : "Plaintext"}`;
+      protectedBadge.textContent = `${meta.label} · ${visLabels[visualMode]} · DOM: ${antiDomEnabled ? "PUA Cipher" : "Plaintext"}`;
       protectedBadge.className = "badge " + (antiDomEnabled ? "ok" : "warn");
 
-      // Simulate a real Browser AI Agent inspecting protectedView.innerText
+      // Simulate a naive Browser AI Agent inspecting protectedView.innerText
       const harvested = protectedView.innerText;
       const nonWsTotal = vaultText.replace(/\s/g, "").length;
       const leakedPlainChars = harvested.replace(/[\uE000-\uF8FF\s]/g, "").length;
@@ -514,6 +601,11 @@ TEMPLATE = r"""<!DOCTYPE html>
 
       domDump.textContent = showUnicodeHex ? toUnicodePoints(harvested) : harvested;
     }
+
+    // Typeface Selector Buttons
+    famBtns.forEach((b) => {
+      b.addEventListener("click", () => switchFamily(b.dataset.family));
+    });
 
     // Visual Layer Buttons
     visBtns.forEach((b) => {
@@ -614,37 +706,22 @@ TEMPLATE = r"""<!DOCTYPE html>
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    document.getElementById("dl-mask").addEventListener("click", () => downloadBytes(rawFonts?.mask, "LexrailMono-Mask.ttf"));
-    document.getElementById("dl-spoof").addEventListener("click", () => downloadBytes(rawFonts?.spoof, "LexrailMono-Spoof.ttf"));
-    document.getElementById("dl-default").addEventListener("click", () => downloadBytes(rawFonts?.default, "LexrailMono.ttf"));
+    dlMask.addEventListener("click", () => {
+      const meta = FONT_BUNDLES[activeFamily];
+      downloadBytes(familyCache[activeFamily]?.raw?.mask, `${meta.prefix}-Mask.ttf`);
+    });
+    dlSpoof.addEventListener("click", () => {
+      const meta = FONT_BUNDLES[activeFamily];
+      downloadBytes(familyCache[activeFamily]?.raw?.spoof, `${meta.prefix}-Spoof.ttf`);
+    });
+    dlDefault.addEventListener("click", () => {
+      const meta = FONT_BUNDLES[activeFamily];
+      downloadBytes(familyCache[activeFamily]?.raw?.default, `${meta.prefix}.ttf`);
+    });
 
-    // Initialize
+    // Initialize with Lexrail Sans (Inter-style)
     inputBox.value = vaultText;
-    (async () => {
-      try {
-        const [mask, spoof, def] = await Promise.all([
-          gunzipBase64(MASK_TTF_GZ_B64),
-          gunzipBase64(SPOOF_TTF_GZ_B64),
-          gunzipBase64(DEFAULT_TTF_GZ_B64),
-        ]);
-        rawFonts = { mask, spoof, default: def };
-        baseCmap = extractCmapFormat4(mask);
-
-        await Promise.all([
-          registerFont("Lexrail Mono Mask", mask),
-          registerFont("Lexrail Mono Spoof", spoof),
-          registerFont("Lexrail Mono", def),
-        ]);
-        fontStatus.textContent = "✓ Đã nạp Lexrail Mono";
-        fontStatus.className = "badge ok";
-
-        await rotateSessionKey();
-      } catch (err) {
-        fontStatus.textContent = "⚠ Lỗi nạp font: " + err.message;
-        fontStatus.className = "badge warn";
-        renderProtected();
-      }
-    })();
+    switchFamily(activeFamily);
   </script>
 </body>
 </html>
@@ -663,9 +740,15 @@ def main():
     html = (
         TEMPLATE
         .replace("@@LEXRAIL_CIPHER_JS@@", cipher_inline)
-        .replace("@@MASK_TTF_GZ_B64@@", gz_b64("LexrailMono-Mask.ttf"))
-        .replace("@@SPOOF_TTF_GZ_B64@@", gz_b64("LexrailMono-Spoof.ttf"))
-        .replace("@@DEFAULT_TTF_GZ_B64@@", gz_b64("LexrailMono.ttf"))
+        .replace("@@SANS_MASK_GZ_B64@@", gz_b64("LexrailSans-Mask.ttf"))
+        .replace("@@SANS_SPOOF_GZ_B64@@", gz_b64("LexrailSans-Spoof.ttf"))
+        .replace("@@SANS_DEFAULT_GZ_B64@@", gz_b64("LexrailSans.ttf"))
+        .replace("@@VIET_MASK_GZ_B64@@", gz_b64("LexrailViet-Mask.ttf"))
+        .replace("@@VIET_SPOOF_GZ_B64@@", gz_b64("LexrailViet-Spoof.ttf"))
+        .replace("@@VIET_DEFAULT_GZ_B64@@", gz_b64("LexrailViet.ttf"))
+        .replace("@@MONO_MASK_GZ_B64@@", gz_b64("LexrailMono-Mask.ttf"))
+        .replace("@@MONO_SPOOF_GZ_B64@@", gz_b64("LexrailMono-Spoof.ttf"))
+        .replace("@@MONO_DEFAULT_GZ_B64@@", gz_b64("LexrailMono.ttf"))
     )
     assert "@@" not in html, "Unreplaced placeholders remain!"
     OUT_DEMO.parent.mkdir(parents=True, exist_ok=True)
