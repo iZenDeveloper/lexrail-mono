@@ -32,7 +32,7 @@ VN_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨ�
 VN_LOWER = "abcdefghijklmnopqrstuvwxyzàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ"
 DIGITS = "0123456789"
 ASCII_PRINT = "".join(chr(c) for c in range(0x20, 0x7F))
-EXTRA_CHARS = "–—•█"
+EXTRA_CHARS = "–—•█\u00A0"
 SUBSET_TEXT = ASCII_PRINT + VN_UPPER + VN_LOWER + EXTRA_CHARS
 
 EMAIL_LOCAL_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-"
@@ -47,24 +47,42 @@ VN_SURNAMES = [
 ]
 
 # Geo / Organization prefixes that inhibit Name detection on following capitalized words
+# Use explicit 2-word bigrams for ambiguous nouns ("ngân hàng", "công ty", "bệnh viện", ...)
+# so phrases like "Khách hàng Trần Quang Huy" or "yêu cầu Nguyễn Văn A" are NEVER falsely inhibited!
 GEO_ORG_INHIBITORS = [
     "đường", "Đường", "phố", "Phố", "ngõ", "Ngõ", "ngách", "hẻm", "Hẻm",
     "quận", "Quận", "huyện", "Huyện", "phường", "Phường", "xã", "Xã",
     "tỉnh", "Tỉnh", "trường", "Trường", "THPT", "THCS", "ĐH",
     "cầu", "Cầu", "chợ", "Chợ", "chùa", "Chùa", "lăng", "Lăng",
-    "viện", "Viện", "tàng", "đoàn", "TNHH", "ty", "hàng",
-    "TP.", "Q.", "P.", "BV.", "TX."
+    "ngân hàng", "Ngân hàng", "Ngân Hàng",
+    "cửa hàng", "Cửa hàng", "nhà hàng", "Nhà hàng",
+    "công ty", "Công ty", "Công Ty",
+    "tập đoàn", "Tập đoàn", "bảo tàng", "Bảo tàng",
+    "bệnh viện", "Bệnh viện", "học viện", "Học viện",
+    "TNHH", "TP.", "Q.", "P.", "BV.", "TX."
+]
+
+# Phrases ending in "cầu" that are NOT bridges (must not inhibit a following person name)
+GEO_INHIBITOR_EXCEPTIONS = [
+    "yêu cầu", "Yêu cầu", "nhu cầu", "Nhu cầu",
 ]
 
 # Static non-person capitalized phrases to mark .safe before name detection
+# Note: "Hoàng Long" removed (common person name; "công ty Hoàng Long" is handled by GEO_ORG_INHIBITORS)
 STATIC_SAFE_PHRASES = [
     "Hồ Chí Minh", "Hà Nội", "Việt Nam", "Hoàng Mai", "Đà Nẵng",
     "Hải Phòng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Hòa Bình",
-    "Hòa Phát", "Hoàng Long", "Bạch Mai", "Giải Phóng", "Chương Dương",
+    "Hòa Phát", "Bạch Mai", "Giải Phóng", "Chương Dương",
     "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Công Khai",
     "Bảo Mật", "Tài Chính", "Công Nghệ", "Thông Tin", "Cộng Hòa",
     "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng"
 ]
+
+# Static phrases that double as real Vietnamese names when preceded by an honorific or surname
+AMBIGUOUS_PERSON_STATIC_PHRASES = {
+    "Hoàng Mai", "Hòa Bình", "Bình Dương", "Hòa Phát", "Bạch Mai",
+    "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Hạnh Phúc"
+}
 
 # Positive honorifics before 1-2 syllable given names (lowercase & Title Case)
 HONORIFIC_PREFIXES = [
@@ -152,8 +170,8 @@ def clone_glyph_with_underline(font, src_name, dst_name, add_bar=False):
     hmtx[dst_name] = (adv, lsb)
 
 
-def gname_seq(cmap, word, suffix=""):
-    return " ".join(cmap[ord(ch)] + suffix for ch in word)
+def gname_seq(cmap, word, suffix="", space_tok="@SPACE"):
+    return " ".join(space_tok if ch == " " else cmap[ord(ch)] + suffix for ch in word)
 
 
 def build_font(variant="default"):
@@ -201,7 +219,8 @@ def build_font(variant="default"):
             rec.string = f"{file_stem}-0.5.0".encode(rec.getEncoding())
 
     cmap = font.getBestCmap()
-    space_g = cmap[0x20]
+    space_gs = list(dict.fromkeys([cmap[0x20], cmap.get(0xA0, cmap[0x20])]))
+    space_g = "@SPACE"
     mask_g = cmap[ord("█")]
     at_g = cmap[ord("@")]
     dot_g = cmap[ord(".")]
@@ -254,6 +273,7 @@ def build_font(variant="default"):
     fea.append("")
 
     # Glyph Classes
+    fea.append(f"@SPACE = [{' '.join(space_gs)}];")
     fea.append(f"@VN_UPPER = [{' '.join(vn_upper_gs)}];")
     fea.append(f"@VN_UPPER_SAFE = [{' '.join(g + '.safe' for g in vn_upper_gs)}];")
     fea.append(f"@VN_LOWER = [{' '.join(vn_lower_gs)}];")
@@ -291,25 +311,36 @@ def build_font(variant="default"):
 
     # --- Phase 1a: Negative Context Inhibition (Geo/Org prefixes -> .safe) ---
     fea.append("  lookup InhibitGeoOrg1 {")
+    for exc in GEO_INHIBITOR_EXCEPTIONS:
+        fea.append(f"    ignore sub {gname_seq(cmap, exc)} {space_g} @VN_UPPER';")
     for kw in GEO_ORG_INHIBITORS:
         seq = gname_seq(cmap, kw)
         fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToSafeUpper;")
     fea.append("  } InhibitGeoOrg1;")
 
     # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Minh Bạch"...) -> mark first capital .safe
+    # Skip inhibition when preceded by an honorific or Vietnamese surname ("chị Hoàng Mai", "Nguyễn Hoàng Mai")
     fea.append("  lookup InhibitStaticPhrases {")
     for phrase in STATIC_SAFE_PHRASES:
         words = phrase.split(" ")
         parts = []
+        ign_parts = []
         for wi, w in enumerate(words):
             for ci, ch in enumerate(w):
                 g = cmap[ord(ch)]
                 if wi == 0 and ci == 0 and ch in VN_UPPER:
                     parts.append(f"{g}' lookup ToSafeUpper")
+                    ign_parts.append(f"{g}'")
                 else:
                     parts.append(g)
+                    ign_parts.append(g)
             if wi < len(words) - 1:
                 parts.append(space_g)
+                ign_parts.append(space_g)
+        if phrase in AMBIGUOUS_PERSON_STATIC_PHRASES:
+            ign_seq = " ".join(ign_parts)
+            for pref in HONORIFIC_PREFIXES + VN_SURNAMES:
+                fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
         fea.append(f"    sub {' '.join(parts)};")
     fea.append("  } InhibitStaticPhrases;")
 

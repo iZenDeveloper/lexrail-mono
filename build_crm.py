@@ -270,6 +270,7 @@ def main():
       font-family: "VNCorpMono", monospace;
       font-size: 0.84rem;
       line-height: 1.65;
+      letter-spacing: 0;
       font-variant-ligatures: contextual common-ligatures;
       font-feature-settings: "calt" 1;
       text-rendering: optimizeLegibility;

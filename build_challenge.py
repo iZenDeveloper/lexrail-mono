@@ -224,6 +224,7 @@ def main():
     .shaping-on {{
       font-variant-ligatures: contextual common-ligatures;
       font-feature-settings: "calt" 1;
+      letter-spacing: 0;
       text-rendering: optimizeLegibility;
     }}
     .shaping-off {{

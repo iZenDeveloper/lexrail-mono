@@ -165,10 +165,11 @@ TEMPLATE = r"""<!DOCTYPE html>
       border-color: var(--ok-fg);
     }
 
-    /* OpenType GSUB activation (including iOS Safari / WebKit CoreText) */
+    /* OpenType GSUB activation (explicit "calt" 1 + letter-spacing: 0 for Chrome & iOS WebKit) */
     .shaping-on {
       font-variant-ligatures: contextual common-ligatures;
       font-feature-settings: "calt" 1;
+      letter-spacing: 0;
       text-rendering: optimizeLegibility;
     }
     .shaping-off {

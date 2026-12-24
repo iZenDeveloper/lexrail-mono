@@ -101,6 +101,24 @@ TEST_CASES = [
         "Minh Bạch tài chính là nguyên tắc Bình Thường của doanh nghiệp An Toàn tại Hà Nội.",
         "Minh Bạch tài chính là nguyên tắc Bình Thường của doanh nghiệp An Toàn tại Hà Nội.",
     ),
+    (
+        "Hồi quy #1: Khách hàng / yêu cầu vs ngân hàng / công ty / cầu",
+        "Khách hàng Trần Quang Huy và yêu cầu Nguyễn Văn An tại ngân hàng Quân Đội gần cầu Chương Dương.",
+        "Khách hàng ████ █████ ███ và yêu cầu ██████ ███ ██ tại ngân hàng Quân Đội gần cầu Chương Dương.",
+        "Khách hàng Phạm Thanh Đạt và yêu cầu Trương Đức My tại ngân hàng Quân Đội gần cầu Chương Dương.",
+    ),
+    (
+        "Hồi quy #2: anh Hoàng Long / chị Hoàng Mai / Nguyễn Hoàng Mai vs quận Hoàng Mai",
+        "Gặp anh Hoàng Long, chị Hoàng Mai và Nguyễn Hoàng Mai tại quận Hoàng Mai (công ty Hoàng Long).",
+        "Gặp anh █████ ████, chị █████ ███ và ██████ █████ ███ tại quận Hoàng Mai (công ty Hoàng Long).",
+        "Gặp anh Huỳnh Minh, chị Huỳnh Cao và Trương Huỳnh Cao tại quận Hoàng Mai (công ty Hoàng Long).",
+    ),
+    (
+        "Hồi quy #3: Dấu cách không ngắt dòng NBSP (U+00A0) giữ ngữ cảnh STK & Họ tên",
+        "Chuyển\u00A0khoản STK\u00A0VCB\u00A00011001234567 cho Nguyễn\u00A0Thị\u00A0Thu\u00A0Hà.",
+        "Chuyển\u00A0khoản STK\u00A0VCB\u00A0█████████████ cho ██████\u00A0███\u00A0███\u00A0██.",
+        "Chuyển\u00A0khoản STK\u00A0VCB\u00A00044774961830 cho Trương\u00A0Thu\u00A0Kim\u00A0An.",
+    ),
 ]
 
 
