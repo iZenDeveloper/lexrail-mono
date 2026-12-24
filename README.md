@@ -87,15 +87,15 @@ Nếu dùng bản đa chế độ `Lexrail Mono`:
 
 ---
 
-## Demo trực tiếp (OpenType GSUB + Làm nhiễu DOM bằng PUA)
+## Demo trực tiếp (OpenType GSUB + Làm nhiễu DOM bằng PUA & Split-Stroke)
 
 - **Demo tương tác tự gõ:** [`demo/index.html`](demo/index.html) (nhúng sẵn cả 3 tệp font + mô-đun [`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js), chạy offline/mobile/GitHub Pages không cần server).
-- **Trang thử nghiệm bot DOM/Vision (dữ liệu giả lập):** [`challenge.html`](challenge.html) (`0%` JavaScript, minh họa hành vi với bot đọc DOM đơn giản vs Vision).
-- **Trang CRM giả lập (dữ liệu tổng hợp):** [`crm.html`](crm.html).
+- **Trang thử nghiệm bot DOM/Vision — Level 2 Split-Stroke (dữ liệu giả lập):** [`challenge.html`](challenge.html) (`0%` JavaScript, đóng gói bằng [`anti-dom/split_stroke.py`](anti-dom/split_stroke.py)).
+- **Trang CRM giả lập — Level 2 Split-Stroke (dữ liệu tổng hợp):** [`crm.html`](crm.html).
 
-Cơ chế **[`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js)** (gây khó cho bot đọc DOM đơn giản):
-- Sinh khóa hoán vị ngẫu nhiên theo phiên bằng `crypto.getRandomValues()`, ánh xạ toàn bộ bảng ký tự sang vùng **Private Use Area (`U+E000–U+E0FF`)** và viết lại bảng `cmap` (Format 4) ngay trong trình duyệt (`< 20 ms`).
-- Vì bảng `GSUB` chạy trên **Glyph ID** sau `cmap`, toàn bộ logic che/giả mạo PII vẫn chạy nguyên vẹn trên màn hình trong khi `innerText` / Accessibility Tree chỉ thấy mã PUA (gây khó cho bot đọc DOM/ARIA đơn giản).
+Hai mức làm nhiễu tầng font trong `anti-dom/`:
+- **Level 1 ([`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js)):** hoán vị `cmap` sang vùng PUA (`U+E000–U+E0FF`) động theo phiên ngay trong trình duyệt (`< 20 ms`), gây khó cho bot đọc `innerText` / ARIA đơn giản (nhưng vẫn bị giải mã bằng so hash `glyf` tĩnh).
+- **Level 2 ([`anti-dom/split_stroke.py`](anti-dom/split_stroke.py)):** xóa sạch bảng `cmap` về `0/234` glyph rỗng (0 contour), xóa sạch tên glyph (`post` Format 3.0), cắt chéo mọi ký tự hiển thị bằng Sutherland–Hodgman thành 2 mảnh rời `f1` (`adv=0`) + `f2` (`adv=1229`) kèm biến dạng De Casteljau + micro-jitter, rồi ghép lại ở bước cuối `GSUB LookupType 2` (`calt`/`ccmp`). Kết quả đo: hạ tỷ lệ phá của kịch bản so hash `glyf` 30 dòng, so khớp bbox/contour và OCR từng glyph `cmap` xuống **`0.0%`**.
 
 ---
 
@@ -105,11 +105,12 @@ Yêu cầu: Python 3.10+, `fonts-liberation` (font gốc `LiberationMono-Regular
 
 ```bash
 pip install -r requirements.txt
-python3 compile_font.py    # Biên dịch 3 biến thể .ttf / .woff2
-python3 test_font.py       # Kiểm thử HarfBuzz (15/15 ca test trên cả 3 biến thể)
-python3 build_demo.py      # Đóng gói lại demo/index.html
-python3 build_challenge.py # Đóng gói lại challenge.html
-python3 build_crm.py       # Đóng gói lại crm.html
+python3 compile_font.py               # Biên dịch 3 biến thể .ttf / .woff2
+python3 test_font.py                  # Kiểm thử HarfBuzz (15/15 ca test trên cả 3 biến thể)
+python3 anti-dom/test_split_stroke.py # Kiểm thử bảo mật Level 2 Split-Stroke
+python3 build_demo.py                 # Đóng gói lại demo/index.html
+python3 build_challenge.py            # Đóng gói lại challenge.html (Level 2 Split-Stroke)
+python3 build_crm.py                  # Đóng gói lại crm.html (Level 2 Split-Stroke)
 ```
 
 ---
@@ -119,7 +120,7 @@ python3 build_crm.py       # Đóng gói lại crm.html
 1. **Xuống dòng làm ngắt ngữ cảnh OpenType:** HarfBuzz / CoreText / DirectWrite chỉ chạy GSUB trên từng dòng hiển thị sau khi ngắt dòng. Nếu từ khóa ngữ cảnh (như `STK VCB`, `Mã đơn:`) nằm cuối dòng và dãy số rơi xuống dòng tiếp theo — hoặc họ tên/số thẻ bị cắt đôi giữa dòng — quy tắc ngữ cảnh sẽ không khớp. **Cách xử lý:** bọc trường nhạy cảm trong `white-space: nowrap` (hoặc `white-space: pre`) hay dùng dấu cách không ngắt dòng `&nbsp;` (`U+00A0`) giữa từ khóa và giá trị (`STK&nbsp;VCB&nbsp;0011001234567`).
 2. **`letter-spacing != 0` có thể tắt `calt` trên Chrome:** trình duyệt Chromium tự tắt `calt` mặc định khi `letter-spacing` khác `0`. Luôn khai báo rõ `font-feature-settings: "calt" 1;` (và đặt `letter-spacing: 0;` nếu không cần giãn chữ).
 3. **`Lexrail Mono Spoof` KHÔNG phải ẩn danh hóa (anonymization):** chế độ `Spoof` đổi chữ số và từ vựng theo bảng ánh xạ 1-1 cố định nằm trong tệp font, nên **có thể suy ngược lại giá trị gốc nếu kẻ tấn công biết font đang dùng và sở hữu tệp font**. Chỉ dùng `Spoof` cho mục đích **đánh lạc hướng / visual decoy / honeypot**; khi cần bảo vệ một chiều không thể suy ngược trên ảnh chụp màn hình, hãy dùng **`Lexrail Mono Mask` (`████`)**.
-4. **PUA `cmap` (`anti-dom/lexrail-cipher.js`, `challenge.html`, `crm.html`) chỉ là làm nhiễu (obfuscation), KHÔNG phải bảo mật mật mã tầng DOM:** vì tệp font nhúng kèm trong trang chính là "chìa khóa" chứa đường nét hình học (`glyf`) của từng ký tự, kẻ tấn công chỉ cần ~30 dòng Python để đối chiếu đường nét glyph với font công khai và giải mã ngược toàn bộ chuỗi PUA về văn bản gốc. Do đó, kỹ thuật này chỉ có tác dụng **gây khó cho bot đọc DOM / Accessibility Tree đơn giản** — **tuyệt đối không đưa dữ liệu thật nhạy cảm lên trang web client-side rồi kỳ vọng PUA sẽ bảo vệ được**. Muốn bảo mật dữ liệu thật, phải che/cắt bỏ ngay ở tầng **backend/API** trước khi gửi về trình duyệt.
+4. **PUA `cmap` & Level 2 Split-Stroke chỉ là làm nhiễu (obfuscation), KHÔNG phải bảo mật mật mã tầng DOM:** dù Level 2 (`anti-dom/split_stroke.py`) đánh bại hoàn toàn kịch bản so khớp `glyf` tĩnh và OCR từng glyph trong `cmap`, kẻ tấn công có chủ đích vẫn có thể chạy chính HarfBuzz/Chromium (hoặc đọc bảng `GSUB LookupType 2` để ghép lại cặp `[f1, f2]`) rồi chạy Vision/OCR trên ảnh dựng (định luật *Analog Hole*). Vì vậy, **tuyệt đối không đưa dữ liệu thật nhạy cảm lên client rồi kỳ vọng obfuscation font sẽ bảo vệ được** — dữ liệu thật phải được che/cắt bỏ ngay ở tầng **backend/API** trước khi gửi về trình duyệt.
 
 ---
 

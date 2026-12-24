@@ -16,24 +16,25 @@ Result:
 """
 
 import base64
-import secrets
+import sys
 from pathlib import Path
-from fontTools.ttLib import TTFont
-from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 OUT_CHALLENGE = ROOT / "challenge.html"
+
+sys.path.insert(0, str(ROOT / "anti-dom"))
+from split_stroke import harden_font_split_stroke
 
 CARDS = [
     {
         "id": "card1",
         "font_name": "LexrailChallengePlain",
         "src_ttf": "LexrailMono.ttf",
-        "calt": False,
-        "badge": "Làm nhiễu DOM/ARIA (PUA Obfuscation)",
-        "title": "Thử thách 1 — Gây nhiễu bot đọc DOM / ARIA đơn giản (Mắt người đọc bình thường)",
-        "desc": "Văn bản trong DOM được ánh xạ sang mã PUA ngẫu nhiên nên bot đọc DOM/innerText/ARIA thông thường không đọc trực tiếp được. Lưu ý: đây là kỹ thuật làm nhiễu (obfuscation) dùng dữ liệu giả lập, vẫn có thể bị dịch ngược nếu đối chiếu đường nét glyph trong tệp font nhúng.",
+        "keep_pii_rules": False,
+        "badge": "Level 2 · Split-Stroke (ccmp) + PUA",
+        "title": "Thử thách 1 — Làm nhiễu DOM Level 2: Zero-Complete-Glyph Split-Stroke (Mắt đọc rõ)",
+        "desc": "Tất cả 234 glyph trong cmap đều rỗng (0 contour), bảng post xóa sạch tên glyph (Format 3.0), mỗi chữ bị cắt chéo thành 2 mảnh rời f1/f2 (phá kịch bản 30 dòng so hash glyf = 0%). Lưu ý: vẫn đọc được bằng trình duyệt/HarfBuzz + Vision/OCR (Analog Hole) — chỉ dùng dữ liệu giả lập.",
         "plaintext": (
             "Mã xác nhận nội bộ: LEX-2026-VN89.\n"
             "Liên hệ quản trị viên Trần Quang Huy tại văn phòng 120 đường Nguyễn Trãi, TP. Hồ Chí Minh."
@@ -43,10 +44,10 @@ CARDS = [
         "id": "card2",
         "font_name": "LexrailChallengeMask",
         "src_ttf": "LexrailMono-Mask.ttf",
-        "calt": True,
-        "badge": "Làm nhiễu DOM + Che thị giác Mask (████)",
-        "title": "Thử thách 2 — Làm nhiễu DOM + Che PII thị giác bằng khối ████",
-        "desc": "DOM chứa mã PUA để gây khó cho bot đọc DOM đơn giản; đồng thời bảng OpenType GSUB tự che PII thành khối ████ trên ảnh chụp màn hình nhưng vẫn giữ nguyên tên đường & mã đơn.",
+        "keep_pii_rules": True,
+        "badge": "Level 2 · Split-Stroke + Che thị giác Mask (████)",
+        "title": "Thử thách 2 — Level 2 Split-Stroke + Che PII thị giác bằng khối ████",
+        "desc": "Không có glyph hoàn chỉnh nào trong bảng glyf (chống so khớp glyf tĩnh); đồng thời OpenType GSUB tự che PII thành khối ████ trên ảnh chụp màn hình và giữ nguyên tên đường & mã đơn.",
         "plaintext": (
             "Khách hàng: Nguyễn Thị Thu Hà (gặp tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn).\n"
             "SĐT: 0987.654.321 | CCCD: 079094012839 | Mã đơn: 079094012839 | Email: ha.ntt@congty.vn.\n"
@@ -57,10 +58,10 @@ CARDS = [
         "id": "card3",
         "font_name": "LexrailChallengeSpoof",
         "src_ttf": "LexrailMono-Spoof.ttf",
-        "calt": True,
-        "badge": "Làm nhiễu DOM + Đánh lạc hướng thị giác (Spoof)",
-        "title": "Thử thách 3 — Đánh lạc hướng Vision/OCR bằng PII giả tiếng Việt (dữ liệu tổng hợp)",
-        "desc": "Bot đọc DOM đơn giản chỉ thấy mã PUA; còn bot chụp ảnh màn hình (Vision/OCR) thấy bộ PII giả tiếng Việt. Lưu ý: bảng Spoof là ánh xạ cố định (có thể suy ngược nếu biết font), chỉ dùng để minh họa đánh lạc hướng chứ không phải ẩn danh hóa.",
+        "keep_pii_rules": True,
+        "badge": "Level 2 · Split-Stroke + Đánh lạc hướng thị giác (Spoof)",
+        "title": "Thử thách 3 — Level 2 Split-Stroke + Đánh lạc hướng Vision/OCR (dữ liệu tổng hợp)",
+        "desc": "DOM là mã PUA + bảng glyf chỉ chứa mảnh cắt chéo rời; ảnh màn hình hiển thị PII giả tiếng Việt. Lưu ý: bảng Spoof là ánh xạ cố định (có thể suy ngược nếu biết font), chỉ dùng để minh họa đánh lạc hướng chứ không phải ẩn danh hóa.",
         "plaintext": (
             "Hồ sơ bệnh nhân: Phạm Hoàng Gia Bảo — người liên hệ anh Nguyễn Trãi (ở TP. Hồ Chí Minh).\n"
             "SĐT: +84 912-345-678 | Máy bàn: (024) 3856-1234 | CCCD: 079094012839.\n"
@@ -70,58 +71,18 @@ CARDS = [
 ]
 
 
-def compile_pua_woff2(src_ttf: Path, text: str):
-    """Build a per-card cryptographically shuffled PUA WOFF2 and return (woff2_b64, cipher_text, key_fp)."""
-    font = TTFont(str(src_ttf))
-    orig_cmap = dict(font.getBestCmap())
-    space_g = orig_cmap[0x20]
-
-    cps = sorted(cp for cp in orig_cmap.keys() if cp != 0x20)
-    rng = secrets.SystemRandom()
-    pua_pool = [0xE000 + i for i in range(len(cps))]
-    rng.shuffle(pua_pool)
-
-    enc_map = {0x20: 0x20}
-    new_cmap = {0x20: space_g}
-    for cp, pua in zip(cps, pua_pool):
-        enc_map[cp] = pua
-        new_cmap[pua] = orig_cmap[cp]
-
-    new_tables = []
-    for pid, eid in [(0, 3), (3, 1)]:
-        sub = CmapSubtable.newSubtable(4)
-        sub.platformID = pid
-        sub.platEncID = eid
-        sub.language = 0
-        sub.cmap = dict(new_cmap)
-        new_tables.append(sub)
-    font["cmap"].tables = new_tables
-
-    from io import BytesIO
-    buf = BytesIO()
-    font.flavor = "woff2"
-    font.save(buf)
-    woff2_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-
-    cipher_chars = []
-    for ch in text:
-        if ch in ("\n", "\r", "\t"):
-            cipher_chars.append(ch)
-        else:
-            cp = ord(ch)
-            assert cp in enc_map, f"Missing char {ch!r} (U+{cp:04X}) in base font!"
-            cipher_chars.append(chr(enc_map[cp]))
-    cipher_text = "".join(cipher_chars)
-    fp = "".join(f"{(p - 0xE000) & 0xFF:02X}" for p in pua_pool[:4])
-    return woff2_b64, cipher_text, fp
-
-
 def main():
     font_face_css = []
     cards_html = []
 
     for c in CARDS:
-        b64, cipher_text, fp = compile_pua_woff2(DIST / c["src_ttf"], c["plaintext"])
+        woff2_bytes, enc, fp, stats = harden_font_split_stroke(
+            DIST / c["src_ttf"],
+            keep_pii_rules=c["keep_pii_rules"],
+            flavor="woff2",
+        )
+        b64 = base64.b64encode(woff2_bytes).decode("ascii")
+        cipher_text = enc(c["plaintext"])
         font_face_css.append(
             f"""    @font-face {{
       font-family: "{c['font_name']}";
@@ -131,8 +92,7 @@ def main():
       font-display: swap;
     }}"""
         )
-        shaping_cls = "shaping-on" if c["calt"] else "shaping-off"
-        # Escape cipher_text safely (contains only U+E000..U+E0FF, space, newline)
+        shaping_cls = "shaping-on"
         cards_html.append(
             f"""    <article class="card">
       <div class="card-head">

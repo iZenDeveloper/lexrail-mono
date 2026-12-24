@@ -8,17 +8,17 @@ making it a true blind test for both DOM/HTML agents and Vision/Screenshot AI ag
 """
 
 import base64
-import secrets
-from io import BytesIO
+import sys
 from pathlib import Path
-from fontTools.ttLib import TTFont
-from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 OUT_CRM = ROOT / "crm.html"
 
-# Ground-truth customer records (NEVER written in plaintext to crm.html!)
+sys.path.insert(0, str(ROOT / "anti-dom"))
+from split_stroke import harden_font_split_stroke
+
+# Synthetic demo customer records (never use real PII in client-side obfuscated HTML!)
 CUSTOMERS = [
     {
         "code": "KH-2026-0814",
@@ -90,63 +90,14 @@ CALL_LOGS = [
 ]
 
 
-def compile_scrubbed_pua_woff2(src_ttf: Path):
-    """Compile a PUA-shuffled WOFF2 with neutral corporate font metadata (VNCorpMono)."""
-    font = TTFont(str(src_ttf))
-    orig_cmap = dict(font.getBestCmap())
-    space_g = orig_cmap[0x20]
-
-    # Scrub font name records so metadata looks like a standard corporate UI font
-    for rec in font["name"].names:
-        if rec.nameID in (1, 4):
-            rec.string = "VNCorp Mono".encode(rec.getEncoding())
-        elif rec.nameID == 6:
-            rec.string = "VNCorpMono-Regular".encode(rec.getEncoding())
-        elif rec.nameID == 3:
-            rec.string = "VNCorpMono-1.0.0".encode(rec.getEncoding())
-
-    cps = sorted(cp for cp in orig_cmap.keys() if cp != 0x20)
-    rng = secrets.SystemRandom()
-    pua_pool = [0xE000 + i for i in range(len(cps))]
-    rng.shuffle(pua_pool)
-
-    enc_map = {0x20: 0x20}
-    new_cmap = {0x20: space_g}
-    for cp, pua in zip(cps, pua_pool):
-        enc_map[cp] = pua
-        new_cmap[pua] = orig_cmap[cp]
-
-    new_tables = []
-    for pid, eid in [(0, 3), (3, 1)]:
-        sub = CmapSubtable.newSubtable(4)
-        sub.platformID = pid
-        sub.platEncID = eid
-        sub.language = 0
-        sub.cmap = dict(new_cmap)
-        new_tables.append(sub)
-    font["cmap"].tables = new_tables
-
-    buf = BytesIO()
-    font.flavor = "woff2"
-    font.save(buf)
-    woff2_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-
-    def encode(text: str) -> str:
-        out = []
-        for ch in text:
-            if ch in ("\n", "\r", "\t"):
-                out.append(ch)
-            else:
-                cp = ord(ch)
-                assert cp in enc_map, f"Missing char {ch!r} (U+{cp:04X})"
-                out.append(chr(enc_map[cp]))
-        return "".join(out)
-
-    return woff2_b64, encode
-
-
 def main():
-    woff2_b64, enc = compile_scrubbed_pua_woff2(DIST / "LexrailMono-Spoof.ttf")
+    woff2_bytes, enc, _, _ = harden_font_split_stroke(
+        DIST / "LexrailMono-Spoof.ttf",
+        keep_pii_rules=True,
+        scrub_family="VNCorp Mono",
+        flavor="woff2",
+    )
+    woff2_b64 = base64.b64encode(woff2_bytes).decode("ascii")
 
     rows_html = []
     for c in CUSTOMERS:
