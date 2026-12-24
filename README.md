@@ -72,9 +72,16 @@ Nếu dùng bản đa chế độ `Lexrail Mono`:
 
 ---
 
-## Demo trực tiếp
+## Demo trực tiếp (Bảo vệ kép: Anti-Vision + Anti-DOM)
 
-[`demo/index.html`](demo/index.html) đã nhúng sẵn cả 3 tệp `.woff2` dạng base64, nên bạn có thể **mở trực tiếp tệp HTML** trên máy tính/điện thoại (hoặc bật GitHub Pages) mà không cần chạy local HTTP server.
+[`demo/index.html`](demo/index.html) đã nhúng sẵn cả 3 tệp font và mô-đun [`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js), chạy độc lập offline/mobile/GitHub Pages không cần server:
+
+- **Tầng 1 — Chống AI nhìn màn hình (OpenType GSUB):** chuyển giữa `Mask (████)`, `Spoof (Giả mạo VN)`, `Highlight` hoặc `Hiện chữ bình thường`.
+- **Tầng 2 — Chống AI đọc DOM & Accessibility Tree (`Lexrail Cipher`):**
+  - Sinh khóa hoán vị ngẫu nhiên theo phiên bằng `crypto.getRandomValues()`, ánh xạ toàn bộ bảng chữ cái ASCII + 134 ký tự tiếng Việt sang vùng **Private Use Area (`U+E000–U+E0FF`)**.
+  - Viết lại trực tiếp bảng `cmap` (Format 4) + checksum SFNT ngay trong trình duyệt (`< 10 ms`) và nạp bằng `FontFace` — vì bảng `GSUB` chạy trên **Glyph ID** sau `cmap`, nên toàn bộ tính năng phát hiện & che/giả mạo PII vẫn chạy nguyên vẹn!
+  - Kết hợp `aria-hidden="true"` và nút **🔒 Khóa DOM toàn trang** (lưu dữ liệu gốc trong *JavaScript Closure Vault*) để đạt **0 ký tự gốc / 0 PII rò rỉ** trong cả `document.body.innerText` lẫn Chrome Accessibility Tree.
+  - Tích hợp bảng **🤖 Giả lập AI Agent đọc DOM** trực tiếp ngay trên trang để kiểm chứng.
 
 ---
 
@@ -84,17 +91,17 @@ Yêu cầu: Python 3.10+, `fonts-liberation` (font gốc `LiberationMono-Regular
 
 ```bash
 pip install -r requirements.txt
-python3 compile_font.py
-python3 test_font.py
+python3 compile_font.py   # Biên dịch 3 biến thể .ttf / .woff2
+python3 test_font.py      # Kiểm thử HarfBuzz (6/6 test)
+python3 build_demo.py     # Đóng gói lại demo/index.html
 ```
 
 ---
 
 ## Lưu ý về ranh giới bảo mật
 
-Lexrail Mono hoạt động ở **tầng hiển thị (visual shaping layer)**:
-- **Bảo vệ tốt cho**: chia sẻ màn hình, quay video demo, ảnh chụp màn hình, và các AI agent chỉ đọc ảnh màn hình (vision-based agents).
-- **Không thay đổi dữ liệu nền**: văn bản gốc trong DOM, Clipboard (khi copy-paste), tệp lưu trên đĩa, hoặc API payload vẫn giữ nguyên. Để che giấu dữ liệu thật ở tầng lưu trữ/mạng, hãy kết hợp thêm bộ phát hiện/che dữ liệu ở tầng runtime/backend.
+- **Chỉ dùng tệp font tĩnh (`dist/LexrailMono-*.ttf/.woff2`):** bảo vệ ở **tầng hiển thị** (chống Vision AI, chia sẻ màn hình, screenshot); văn bản gốc trong DOM/Clipboard vẫn giữ nguyên để người dùng gõ và copy bình thường.
+- **Kết hợp thêm [`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js) (như trong `demo/index.html`):** bảo vệ **đồng thời cả tầng hiển thị lẫn tầng DOM/ARIA/Copy-Paste** bằng cách xáo trộn `cmap` ngẫu nhiên theo từng phiên (phù hợp nhất cho dữ liệu hiển thị/dashboard nhạy cảm). Lưu ý: dữ liệu vẫn cần được bảo vệ ở tầng API/server nếu muốn chống bắt gói tin mạng (network sniffing).
 
 ---
 
