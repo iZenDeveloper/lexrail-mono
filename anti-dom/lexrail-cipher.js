@@ -1,5 +1,5 @@
 /**
- * Lexrail Cipher — Per-Session Dynamic OpenType `cmap` Obfuscator (Anti-DOM / Anti-ARIA AI)
+ * Lexrail Cipher — Per-Session Dynamic OpenType `cmap` Obfuscator (DOM/ARIA Obfuscation)
  *
  * Works purely in the browser (zero server required) or Node.js:
  *  1. Parses the source Lexrail Mono TTF's `cmap` (Format 4) to get exact base char -> GID mappings.
@@ -9,8 +9,12 @@
  *  3. Rewrites ONLY the `cmap` table + SFNT checksums (`head.checkSumAdjustment`).
  *  4. Because OpenType `GSUB` runs on Glyph IDs (GIDs) AFTER `cmap`, ALL Lexrail Mono Vietnamese
  *     PII detection, negative-context inhibition, Masking (`████`), and Spoofing continue to run
- *     100% automatically on the rendered pixels — while DOM textContent, innerText, outerHTML,
- *     Clipboard, and Accessibility Tree contain ONLY undecodable per-session PUA ciphertext!
+ *     automatically on the rendered pixels — while naive DOM/innerText/ARIA scrapers see PUA glyphs.
+ *
+ * SECURITY NOTE: This is client-side obfuscation to deter simple DOM/ARIA scrapers, NOT
+ * cryptographic DOM secrecy. Because the font binary is delivered to the browser, a determined
+ * attacker can match glyph outlines (`glyf`) against the base font to invert the PUA mapping.
+ * Never ship real sensitive production PII to the browser expecting PUA obfuscation to protect it.
  */
 
 const PUA_BASE = 0xE000;

@@ -47,24 +47,40 @@ VN_SURNAMES = [
 ]
 
 # Geo / Organization prefixes that inhibit Name detection on following capitalized words
-# Use explicit 2-word bigrams for ambiguous nouns ("ngân hàng", "công ty", "bệnh viện", ...)
-# so phrases like "Khách hàng Trần Quang Huy" or "yêu cầu Nguyễn Văn A" are NEVER falsely inhibited!
+# Use explicit 2-word bigrams in all 3 standard Vietnamese casing forms (lower, Sentence, Title)
+# so phrases like "Khách hàng Trần Quang Huy" are NEVER inhibited while "Bệnh Viện Nguyễn Tri Phương" IS!
 GEO_ORG_INHIBITORS = [
     "đường", "Đường", "phố", "Phố", "ngõ", "Ngõ", "ngách", "hẻm", "Hẻm",
     "quận", "Quận", "huyện", "Huyện", "phường", "Phường", "xã", "Xã",
     "tỉnh", "Tỉnh", "trường", "Trường", "THPT", "THCS", "ĐH",
     "cầu", "Cầu", "chợ", "Chợ", "chùa", "Chùa", "lăng", "Lăng",
     "ngân hàng", "Ngân hàng", "Ngân Hàng",
-    "cửa hàng", "Cửa hàng", "nhà hàng", "Nhà hàng",
+    "cửa hàng", "Cửa hàng", "Cửa Hàng",
+    "nhà hàng", "Nhà hàng", "Nhà Hàng",
     "công ty", "Công ty", "Công Ty",
-    "tập đoàn", "Tập đoàn", "bảo tàng", "Bảo tàng",
-    "bệnh viện", "Bệnh viện", "học viện", "Học viện",
+    "tập đoàn", "Tập đoàn", "Tập Đoàn",
+    "bảo tàng", "Bảo tàng", "Bảo Tàng",
+    "bệnh viện", "Bệnh viện", "Bệnh Viện",
+    "học viện", "Học viện", "Học Viện",
     "TNHH", "TP.", "Q.", "P.", "BV.", "TX."
 ]
 
-# Phrases ending in "cầu" that are NOT bridges (must not inhibit a following person name)
+# Phrases ending in "cầu" or "trường" that are NOT bridges/schools (must not inhibit a following person name)
 GEO_INHIBITOR_EXCEPTIONS = [
     "yêu cầu", "Yêu cầu", "nhu cầu", "Nhu cầu",
+    "toàn cầu", "Toàn cầu", "Toàn Cầu", "địa cầu",
+    "thị trường", "Thị trường", "Thị Trường",
+    "môi trường", "Môi trường", "hội trường", "Hội trường",
+    "công trường", "Công trường", "chiến trường",
+]
+
+# Common Vietnamese middle names (used to guard ambiguous static phrases like "Nguyễn Thị Hoàng Mai",
+# "Phạm Thị Hạnh Phúc", "Lê Văn An Toàn" and "Nguyễn Văn Trường Giang")
+VN_MIDDLE_NAMES = [
+    "Thị", "Văn", "Minh", "Đức", "Quốc", "Gia", "Ngọc", "Thu", "Quang", "Hữu",
+    "Thanh", "Phương", "Kim", "Bảo", "Xuân", "Anh", "Thái", "Công", "Đình", "Nhật",
+    "Khánh", "Hoài", "Thiên", "Tấn", "Trung", "Trọng", "Mỹ", "Diệu", "Bích", "Hải",
+    "Lan", "Thảo", "Tuyết", "Như", "Hoàng", "Thúy", "Hồng", "Tuấn", "Việt", "Đức"
 ]
 
 # Static non-person capitalized phrases to mark .safe before name detection
@@ -78,7 +94,7 @@ STATIC_SAFE_PHRASES = [
     "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng"
 ]
 
-# Static phrases that double as real Vietnamese names when preceded by an honorific or surname
+# Static phrases that double as real Vietnamese names when preceded by an honorific, surname, or middle name
 AMBIGUOUS_PERSON_STATIC_PHRASES = {
     "Hoàng Mai", "Hòa Bình", "Bình Dương", "Hòa Phát", "Bạch Mai",
     "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Hạnh Phúc"
@@ -91,8 +107,14 @@ HONORIFIC_PREFIXES = [
 ]
 
 # Non-PII number prefixes that inhibit CCCD/Phone/Card detection
+# Use explicit 2-word phrases for "đơn" so "Hủy đơn 0987.654.321" still masks the phone number!
 NON_PII_NUM_PREFIXES = [
-    "đơn", "Đơn", "vận", "hóa", "Hóa", "SKU", "GD", "lô", "mã", "Mã"
+    "mã đơn", "Mã đơn", "Mã Đơn",
+    "vận đơn", "Vận đơn", "Vận Đơn",
+    "hóa đơn", "Hóa đơn", "Hóa Đơn",
+    "số đơn", "Số đơn", "Số Đơn",
+    "đơn hàng", "Đơn hàng", "Đơn Hàng",
+    "SKU", "GD", "lô", "mã", "Mã"
 ]
 
 # Bank account prefixes
@@ -134,6 +156,7 @@ SPOOF_WORD_MAP = {
     "Quang": "Thanh", "Thanh": "Khánh", "Khánh": "Thành", "Thành": "Trọng", "Trọng": "Trung", "Trung": "Phong", "Phong": "Quang",
     "Hương": "Trang", "Trang": "Quỳnh", "Quỳnh": "Tuyết", "Tuyết": "Hương",
     "Cường": "Khang", "Khang": "Nghĩa", "Nghĩa": "Thắng", "Thắng": "Thịnh", "Thịnh": "Cường",
+    "Giang": "Khang",
     "Phương": "Nguyên", "Nguyên": "Trường", "Trường": "Thương", "Thương": "Nguyệt", "Nguyệt": "Phương",
     "Hà": "An", "An": "My", "My": "Vy", "Vy": "Tú", "Tú": "Ly", "Ly": "Hà"
 }
@@ -310,16 +333,21 @@ def build_font(variant="default"):
     fea.append("feature calt {")
 
     # --- Phase 1a: Negative Context Inhibition (Geo/Org prefixes -> .safe) ---
+    person_lead_prefixes = list(dict.fromkeys(HONORIFIC_PREFIXES + VN_SURNAMES + VN_MIDDLE_NAMES))
     fea.append("  lookup InhibitGeoOrg1 {")
     for exc in GEO_INHIBITOR_EXCEPTIONS:
         fea.append(f"    ignore sub {gname_seq(cmap, exc)} {space_g} @VN_UPPER';")
+    # "Trường" is a very common Vietnamese middle/given name ("Nguyễn Trường Giang", "Trần Trường Sơn")
+    truong_seq = gname_seq(cmap, "Trường")
+    for pref in person_lead_prefixes:
+        fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {truong_seq} {space_g} @VN_UPPER';")
     for kw in GEO_ORG_INHIBITORS:
         seq = gname_seq(cmap, kw)
         fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToSafeUpper;")
     fea.append("  } InhibitGeoOrg1;")
 
     # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Minh Bạch"...) -> mark first capital .safe
-    # Skip inhibition when preceded by an honorific or Vietnamese surname ("chị Hoàng Mai", "Nguyễn Hoàng Mai")
+    # Skip inhibition when preceded by an honorific, surname, or middle name ("Nguyễn Thị Hoàng Mai", "Phạm Thị Hạnh Phúc")
     fea.append("  lookup InhibitStaticPhrases {")
     for phrase in STATIC_SAFE_PHRASES:
         words = phrase.split(" ")
@@ -339,7 +367,7 @@ def build_font(variant="default"):
                 ign_parts.append(space_g)
         if phrase in AMBIGUOUS_PERSON_STATIC_PHRASES:
             ign_seq = " ".join(ign_parts)
-            for pref in HONORIFIC_PREFIXES + VN_SURNAMES:
+            for pref in person_lead_prefixes:
                 fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
         fea.append(f"    sub {' '.join(parts)};")
     fea.append("  } InhibitStaticPhrases;")
@@ -546,9 +574,11 @@ def build_font(variant="default"):
 
     def append_spoof_lookups(lines, indent="  "):
         lines.append(f"{indent}lookup SpoofVNSyllables {{")
-        for src, dst in SPOOF_WORD_MAP.items():
+        for src, dst in sorted(SPOOF_WORD_MAP.items(), key=lambda kv: (-len(kv[0]), kv[0])):
             if len(src) != len(dst):
                 continue
+            ign_parts = [f"{cmap[ord(src[0])]}.pii_name'"] + [f"{cmap[ord(c)]}.pii_name" for c in src[1:]]
+            lines.append(f"{indent}  ignore sub {' '.join(ign_parts)} @VN_LOWER_PII;")
             parts = []
             for s_ch, d_ch in zip(src, dst):
                 s_g = cmap[ord(s_ch)] + ".pii_name"

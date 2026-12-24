@@ -119,6 +119,36 @@ TEST_CASES = [
         "Chuyển\u00A0khoản STK\u00A0VCB\u00A0█████████████ cho ██████\u00A0███\u00A0███\u00A0██.",
         "Chuyển\u00A0khoản STK\u00A0VCB\u00A00044774961830 cho Trương\u00A0Thu\u00A0Kim\u00A0An.",
     ),
+    (
+        "Hồi quy #4: Họ + tên đệm + cụm trùng địa danh/từ thông dụng",
+        "Hồ sơ: Nguyễn Thị Hoàng Mai, Phạm Thị Hạnh Phúc và Lê Văn An Toàn.",
+        "Hồ sơ: ██████ ███ █████ ███, ████ ███ ████ ████ và ██ ███ ██ ████.",
+        "Hồ sơ: Trương Thu Huỳnh Cao, Đặng Thu Thủy Mạnh và Vũ Đức My Bình.",
+    ),
+    (
+        "Hồi quy #5: Tên đệm Trường (Nguyễn Trường Giang) vs Trường THPT",
+        "Anh Nguyễn Trường Giang và Trần Trường Sơn học tại Trường THPT Lê Quý Đôn.",
+        "Anh ██████ ██████ █████ và ████ ██████ ███ học tại Trường THPT Lê Quý Đôn.",
+        "Anh Trương Thương Khang và Phạm Thương Văn học tại Trường THPT Lê Quý Đôn.",
+    ),
+    (
+        "Hồi quy #6: Hủy đơn + SĐT vs Mã đơn / hóa đơn / vận đơn",
+        "Hủy đơn 0987.654.321, giữ lại Mã đơn: 079094012839 và hóa đơn 079094012839.",
+        "Hủy đơn ████.███.███, giữ lại Mã đơn: 079094012839 và hóa đơn 079094012839.",
+        "Hủy đơn 0980.381.694, giữ lại Mã đơn: 079094012839 và hóa đơn 079094012839.",
+    ),
+    (
+        "Hồi quy #7: Thị trường / Toàn cầu + Họ tên",
+        "Thị trường Nguyễn Văn An và Toàn cầu Nguyễn Văn An đều xác nhận.",
+        "Thị trường ██████ ███ ██ và Toàn cầu ██████ ███ ██ đều xác nhận.",
+        "Thị trường Trương Đức My và Toàn cầu Trương Đức My đều xác nhận.",
+    ),
+    (
+        "Hồi quy #8: Tổ chức viết hoa cả hai chữ (Bệnh Viện, Tập Đoàn)",
+        "Bệnh Viện Nguyễn Tri Phương và Tập Đoàn Trần Anh tại Hà Nội.",
+        "Bệnh Viện Nguyễn Tri Phương và Tập Đoàn Trần Anh tại Hà Nội.",
+        "Bệnh Viện Nguyễn Tri Phương và Tập Đoàn Trần Anh tại Hà Nội.",
+    ),
 ]
 
 

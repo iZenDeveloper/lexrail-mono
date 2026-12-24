@@ -31,9 +31,9 @@ CARDS = [
         "font_name": "LexrailChallengePlain",
         "src_ttf": "LexrailMono.ttf",
         "calt": False,
-        "badge": "Tầng 2 · Anti-DOM / Anti-HTML Only",
-        "title": "Thử thách 1 — Chống đọc HTML / DOM / ARIA (Mắt người đọc bình thường)",
-        "desc": "Văn bản gốc KHÔNG tồn tại trong mã nguồn HTML, DOM hay cây ARIA (chỉ có mã PUA ngẫu nhiên). Người xem (hoặc Vision AI) đọc rõ bình thường, còn bot đọc DOM/curl sẽ mù hoàn toàn.",
+        "badge": "Làm nhiễu DOM/ARIA (PUA Obfuscation)",
+        "title": "Thử thách 1 — Gây nhiễu bot đọc DOM / ARIA đơn giản (Mắt người đọc bình thường)",
+        "desc": "Văn bản trong DOM được ánh xạ sang mã PUA ngẫu nhiên nên bot đọc DOM/innerText/ARIA thông thường không đọc trực tiếp được. Lưu ý: đây là kỹ thuật làm nhiễu (obfuscation) dùng dữ liệu giả lập, vẫn có thể bị dịch ngược nếu đối chiếu đường nét glyph trong tệp font nhúng.",
         "plaintext": (
             "Mã xác nhận nội bộ: LEX-2026-VN89.\n"
             "Liên hệ quản trị viên Trần Quang Huy tại văn phòng 120 đường Nguyễn Trãi, TP. Hồ Chí Minh."
@@ -44,9 +44,9 @@ CARDS = [
         "font_name": "LexrailChallengeMask",
         "src_ttf": "LexrailMono-Mask.ttf",
         "calt": True,
-        "badge": "Bảo vệ kép · Anti-DOM + Anti-Vision (Mask)",
-        "title": "Thử thách 2 — Bảo vệ kép: Chống cả AI đọc DOM lẫn AI nhìn màn hình (Mask ████)",
-        "desc": "DOM & HTML chỉ chứa mã PUA ngẫu nhiên; đồng thời bảng OpenType GSUB tự che PII thành khối ████ trên ảnh chụp màn hình nhưng vẫn giữ nguyên tên đường & mã đơn.",
+        "badge": "Làm nhiễu DOM + Che thị giác Mask (████)",
+        "title": "Thử thách 2 — Làm nhiễu DOM + Che PII thị giác bằng khối ████",
+        "desc": "DOM chứa mã PUA để gây khó cho bot đọc DOM đơn giản; đồng thời bảng OpenType GSUB tự che PII thành khối ████ trên ảnh chụp màn hình nhưng vẫn giữ nguyên tên đường & mã đơn.",
         "plaintext": (
             "Khách hàng: Nguyễn Thị Thu Hà (gặp tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn).\n"
             "SĐT: 0987.654.321 | CCCD: 079094012839 | Mã đơn: 079094012839 | Email: ha.ntt@congty.vn.\n"
@@ -58,13 +58,13 @@ CARDS = [
         "font_name": "LexrailChallengeSpoof",
         "src_ttf": "LexrailMono-Spoof.ttf",
         "calt": True,
-        "badge": "Bảo vệ kép · Anti-DOM + Anti-Vision (Spoof Honeypot)",
-        "title": "Thử thách 3 — Bẫy Honeypot: DOM là mã PUA, ảnh màn hình là PII giả tiếng Việt!",
-        "desc": "AI đọc DOM/HTML sẽ gặp mã PUA không giải mã được; còn AI chụp ảnh màn hình (Vision/OCR) sẽ bị đánh lừa đọc nhầm sang họ tên, SĐT, CCCD và email GIẢ trông như thật.",
+        "badge": "Làm nhiễu DOM + Đánh lạc hướng thị giác (Spoof)",
+        "title": "Thử thách 3 — Đánh lạc hướng Vision/OCR bằng PII giả tiếng Việt (dữ liệu tổng hợp)",
+        "desc": "Bot đọc DOM đơn giản chỉ thấy mã PUA; còn bot chụp ảnh màn hình (Vision/OCR) thấy bộ PII giả tiếng Việt. Lưu ý: bảng Spoof là ánh xạ cố định (có thể suy ngược nếu biết font), chỉ dùng để minh họa đánh lạc hướng chứ không phải ẩn danh hóa.",
         "plaintext": (
             "Hồ sơ bệnh nhân: Phạm Hoàng Gia Bảo — người liên hệ anh Nguyễn Trãi (ở TP. Hồ Chí Minh).\n"
             "SĐT: +84 912-345-678 | Máy bàn: (024) 3856-1234 | CCCD: 079094012839.\n"
-            "Email: duc.nm@fpt.vn | Thẻ Visa 4111 1111 1111 1111 | Xe máy 29B1-234.56."
+            "Email: duc.nm@fpt.vn | Thẻ Visa 4532 8190 4421 7638 | Xe máy 29B1-234.56."
         ),
     },
 ]
@@ -241,9 +241,9 @@ def main():
   <div class="container">
     <header>
       <div>
-        <h1>Lexrail Mono — Trang thử thách AI Agent (Zero-Plaintext HTML/DOM)</h1>
+        <h1>Lexrail Mono — Trang thử nghiệm AI Agent (PUA Obfuscation + GSUB)</h1>
         <p class="subtitle">
-          Không có bất kỳ byte văn bản gốc nào trong mã nguồn HTML, JavaScript, DOM hay cây Accessibility Tree. Gửi link trang này cho bất kỳ AI Agent nào để kiểm chứng!
+          Tất cả dữ liệu trên trang đều là <strong>dữ liệu giả lập</strong>. Mã hóa <code>cmap</code> sang PUA giúp gây khó cho bot đọc DOM/ARIA đơn giản (nhưng vẫn có thể dịch ngược nếu phân tích hình dáng glyph trong tệp font nhúng — không dùng để chứa dữ liệu thật).
         </p>
       </div>
       <nav class="nav-links">
@@ -255,17 +255,17 @@ def main():
 {chr(10).join(cards_html)}
 
     <footer>
-      Lexrail Mono · Build-time per-card PUA <code>cmap</code> cipher + OpenType <code>GSUB</code> Vietnamese PII protection · 0% JavaScript required on this challenge page.
+      Lexrail Mono · PUA <code>cmap</code> obfuscation (chống bot đọc DOM đơn giản) + OpenType <code>GSUB</code> Vietnamese PII · Chỉ dùng dữ liệu mẫu giả lập.
     </footer>
   </div>
 </body>
 </html>
 """
-    # Strict security self-check: verify ZERO secret tokens exist anywhere in the generated HTML!
+    # Strict self-check: verify no sample strings appear in plaintext inside HTML
     forbidden = [
         "LEX-2026-VN89", "Trần Quang Huy", "Nguyễn Thị Thu Hà", "0987.654.321",
         "079094012839", "ha.ntt@congty.vn", "0011001234567", "9704-2209-1234-5678",
-        "Phạm Hoàng Gia Bảo", "912-345-678", "duc.nm@fpt.vn", "4111 1111 1111 1111",
+        "Phạm Hoàng Gia Bảo", "912-345-678", "duc.nm@fpt.vn", "4532 8190 4421 7638",
     ]
     for secret in forbidden:
         assert secret not in html, f"SECURITY FAIL: leaked {secret!r} into challenge.html!"

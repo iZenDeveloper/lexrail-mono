@@ -12,9 +12,9 @@ Cả 3 biến thể đều có tên họ font riêng biệt, có thể cài song
 
 | Tên font | Hành vi mặc định (`calt`) | Desktop (`.ttf`) | Web (`.woff2`) |
 | :--- | :--- | :--- | :--- |
-| **`Lexrail Mono Mask`** | Tự động che `████` (ánh xạ `N→1`, không suy ngược được ký tự gốc) | [`dist/LexrailMono-Mask.ttf`](dist/LexrailMono-Mask.ttf) (155.7 KB) | [`dist/LexrailMono-Mask.woff2`](dist/LexrailMono-Mask.woff2) (30.2 KB) |
-| **`Lexrail Mono Spoof`** | Đánh lạc hướng hiển thị bằng tên/số/email giả tiếng Việt giữ nguyên độ rộng *(decoy/honeypot — xem mục Giới hạn bên dưới)* | [`dist/LexrailMono-Spoof.ttf`](dist/LexrailMono-Spoof.ttf) (161.3 KB) | [`dist/LexrailMono-Spoof.woff2`](dist/LexrailMono-Spoof.woff2) (32.6 KB) |
-| **`Lexrail Mono`** | Gạch chân highlight PII; hỗ trợ bật `ss01` (Mask) hoặc `ss02` (Spoof) bằng CSS | [`dist/LexrailMono.ttf`](dist/LexrailMono.ttf) (161.9 KB) | [`dist/LexrailMono.woff2`](dist/LexrailMono.woff2) (32.7 KB) |
+| **`Lexrail Mono Mask`** | Tự động che `████` (ánh xạ `N→1`, không suy ngược được ký tự gốc) | [`dist/LexrailMono-Mask.ttf`](dist/LexrailMono-Mask.ttf) (173.0 KB) | [`dist/LexrailMono-Mask.woff2`](dist/LexrailMono-Mask.woff2) (32.2 KB) |
+| **`Lexrail Mono Spoof`** | Đánh lạc hướng hiển thị bằng tên/số/email giả tiếng Việt giữ nguyên độ rộng *(decoy/honeypot — xem mục Giới hạn bên dưới)* | [`dist/LexrailMono-Spoof.ttf`](dist/LexrailMono-Spoof.ttf) (182.7 KB) | [`dist/LexrailMono-Spoof.woff2`](dist/LexrailMono-Spoof.woff2) (36.3 KB) |
+| **`Lexrail Mono`** | Gạch chân highlight PII; hỗ trợ bật `ss01` (Mask) hoặc `ss02` (Spoof) bằng CSS | [`dist/LexrailMono.ttf`](dist/LexrailMono.ttf) (183.4 KB) | [`dist/LexrailMono.woff2`](dist/LexrailMono.woff2) (36.4 KB) |
 
 ---
 
@@ -87,15 +87,15 @@ Nếu dùng bản đa chế độ `Lexrail Mono`:
 
 ---
 
-## Demo trực tiếp (Bảo vệ kép: Anti-Vision + Anti-DOM)
+## Demo trực tiếp (OpenType GSUB + Làm nhiễu DOM bằng PUA)
 
 - **Demo tương tác tự gõ:** [`demo/index.html`](demo/index.html) (nhúng sẵn cả 3 tệp font + mô-đun [`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js), chạy offline/mobile/GitHub Pages không cần server).
-- **Trang thử thách AI Agent (Zero-Plaintext):** [`challenge.html`](challenge.html) (`0%` JavaScript, `0` byte văn bản gốc trong HTML/DOM/ARIA).
-- **Trang CRM giả lập mù:** [`crm.html`](crm.html) (test thực chiến với Vision/DOM AI Agent).
+- **Trang thử nghiệm bot DOM/Vision (dữ liệu giả lập):** [`challenge.html`](challenge.html) (`0%` JavaScript, minh họa hành vi với bot đọc DOM đơn giản vs Vision).
+- **Trang CRM giả lập (dữ liệu tổng hợp):** [`crm.html`](crm.html).
 
-Cơ chế **Tầng 2 ([`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js))**:
-- Sinh khóa hoán vị ngẫu nhiên theo phiên bằng `crypto.getRandomValues()`, ánh xạ toàn bộ bảng ký tự sang vùng **Private Use Area (`U+E000–U+E0FF`)** và viết lại bảng `cmap` (Format 4) ngay trong trình duyệt (`< 15 ms`).
-- Vì bảng `GSUB` chạy trên **Glyph ID** sau `cmap`, toàn bộ logic che/giả mạo PII vẫn chạy nguyên vẹn trên màn hình trong khi DOM, HTML và Accessibility Tree không chứa văn bản gốc.
+Cơ chế **[`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js)** (gây khó cho bot đọc DOM đơn giản):
+- Sinh khóa hoán vị ngẫu nhiên theo phiên bằng `crypto.getRandomValues()`, ánh xạ toàn bộ bảng ký tự sang vùng **Private Use Area (`U+E000–U+E0FF`)** và viết lại bảng `cmap` (Format 4) ngay trong trình duyệt (`< 20 ms`).
+- Vì bảng `GSUB` chạy trên **Glyph ID** sau `cmap`, toàn bộ logic che/giả mạo PII vẫn chạy nguyên vẹn trên màn hình trong khi `innerText` / Accessibility Tree chỉ thấy mã PUA (gây khó cho bot đọc DOM/ARIA đơn giản).
 
 ---
 
@@ -106,7 +106,7 @@ Yêu cầu: Python 3.10+, `fonts-liberation` (font gốc `LiberationMono-Regular
 ```bash
 pip install -r requirements.txt
 python3 compile_font.py    # Biên dịch 3 biến thể .ttf / .woff2
-python3 test_font.py       # Kiểm thử HarfBuzz (10/10 ca test trên cả 3 biến thể)
+python3 test_font.py       # Kiểm thử HarfBuzz (15/15 ca test trên cả 3 biến thể)
 python3 build_demo.py      # Đóng gói lại demo/index.html
 python3 build_challenge.py # Đóng gói lại challenge.html
 python3 build_crm.py       # Đóng gói lại crm.html
@@ -119,9 +119,7 @@ python3 build_crm.py       # Đóng gói lại crm.html
 1. **Xuống dòng làm ngắt ngữ cảnh OpenType:** HarfBuzz / CoreText / DirectWrite chỉ chạy GSUB trên từng dòng hiển thị sau khi ngắt dòng. Nếu từ khóa ngữ cảnh (như `STK VCB`, `Mã đơn:`) nằm cuối dòng và dãy số rơi xuống dòng tiếp theo — hoặc họ tên/số thẻ bị cắt đôi giữa dòng — quy tắc ngữ cảnh sẽ không khớp. **Cách xử lý:** bọc trường nhạy cảm trong `white-space: nowrap` (hoặc `white-space: pre`) hay dùng dấu cách không ngắt dòng `&nbsp;` (`U+00A0`) giữa từ khóa và giá trị (`STK&nbsp;VCB&nbsp;0011001234567`).
 2. **`letter-spacing != 0` có thể tắt `calt` trên Chrome:** trình duyệt Chromium tự tắt `calt` mặc định khi `letter-spacing` khác `0`. Luôn khai báo rõ `font-feature-settings: "calt" 1;` (và đặt `letter-spacing: 0;` nếu không cần giãn chữ).
 3. **`Lexrail Mono Spoof` KHÔNG phải ẩn danh hóa (anonymization):** chế độ `Spoof` đổi chữ số và từ vựng theo bảng ánh xạ 1-1 cố định nằm trong tệp font, nên **có thể suy ngược lại giá trị gốc nếu kẻ tấn công biết font đang dùng và sở hữu tệp font**. Chỉ dùng `Spoof` cho mục đích **đánh lạc hướng / visual decoy / honeypot**; khi cần bảo vệ một chiều không thể suy ngược trên ảnh chụp màn hình, hãy dùng **`Lexrail Mono Mask` (`████`)**.
-4. **Ranh giới giữa tầng hiển thị và tầng dữ liệu:**
-   - **Chỉ dùng tệp font tĩnh (`dist/LexrailMono-*.ttf/.woff2`):** chỉ bảo vệ **tầng hiển thị** (Vision AI, chia sẻ màn hình, screenshot); văn bản gốc trong DOM, Clipboard và API vẫn giữ nguyên.
-   - **Kết hợp [`anti-dom/lexrail-cipher.js`](anti-dom/lexrail-cipher.js):** bảo vệ thêm tầng DOM / Accessibility Tree / Copy-Paste cho giao diện hiển thị (read-only/dashboard), nhưng vẫn cần mã hóa/che dữ liệu ở tầng **backend/API** nếu muốn ẩn danh hóa thật sự hoặc chống bắt gói tin mạng.
+4. **PUA `cmap` (`anti-dom/lexrail-cipher.js`, `challenge.html`, `crm.html`) chỉ là làm nhiễu (obfuscation), KHÔNG phải bảo mật mật mã tầng DOM:** vì tệp font nhúng kèm trong trang chính là "chìa khóa" chứa đường nét hình học (`glyf`) của từng ký tự, kẻ tấn công chỉ cần ~30 dòng Python để đối chiếu đường nét glyph với font công khai và giải mã ngược toàn bộ chuỗi PUA về văn bản gốc. Do đó, kỹ thuật này chỉ có tác dụng **gây khó cho bot đọc DOM / Accessibility Tree đơn giản** — **tuyệt đối không đưa dữ liệu thật nhạy cảm lên trang web client-side rồi kỳ vọng PUA sẽ bảo vệ được**. Muốn bảo mật dữ liệu thật, phải che/cắt bỏ ngay ở tầng **backend/API** trước khi gửi về trình duyệt.
 
 ---
 

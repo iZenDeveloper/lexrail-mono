@@ -20,7 +20,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lexrail Mono — Demo bảo vệ kép chống AI nhìn màn hình &amp; đọc DOM</title>
+  <title>Lexrail Mono — Demo OpenType GSUB + Làm nhiễu DOM (PUA)</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -209,13 +209,13 @@ TEMPLATE = r"""<!DOCTYPE html>
     <header>
       <div>
         <div class="title-row">
-          <h1>Lexrail Mono — Bảo vệ kép chống AI (Vision + DOM)</h1>
+          <h1>Lexrail Mono — Demo OpenType GSUB + Làm nhiễu DOM (PUA)</h1>
           <span id="font-status" class="badge">Đang khởi tạo font...</span>
           <span id="key-badge" class="badge">🔑 Khóa phiên: ...</span>
         </div>
         <p class="subtitle">
-          <strong>Tầng 1 (OpenType GSUB):</strong> tự che/giả mạo PII trước AI nhìn màn hình.
-          <strong>Tầng 2 (Font Cipher PUA động):</strong> xáo trộn bảng <code>cmap</code> ngẫu nhiên theo phiên bằng <code>crypto.getRandomValues</code> khiến AI đọc DOM / ARIA chỉ thu được mã rác.
+          <strong>Tầng 1 (OpenType GSUB):</strong> che/đánh lạc hướng PII trên tầng hiển thị.
+          <strong>Tầng 2 (PUA Obfuscation):</strong> xáo trộn bảng <code>cmap</code> theo phiên bằng <code>crypto.getRandomValues</code> để gây khó cho bot đọc DOM/ARIA đơn giản <em>(không phải mã hóa mật mã — không đưa dữ liệu thật lên client)</em>.
         </p>
       </div>
       <div class="dl-links">
@@ -229,7 +229,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     <section class="card">
       <div class="layer-row">
         <div>
-          <div class="layer-label">Tầng 1 · Chống AI nhìn màn hình (OpenType GSUB)</div>
+          <div class="layer-label">Tầng 1 · Che / Đánh lạc hướng thị giác (OpenType GSUB)</div>
           <div class="btn-group" role="group" aria-label="Chế độ hiển thị Lexrail Mono">
             <button type="button" data-visual="mask" class="vis-btn active">Mask (Che ████)</button>
             <button type="button" data-visual="spoof" class="vis-btn">Spoof (Giả mạo VN)</button>
@@ -239,11 +239,11 @@ TEMPLATE = r"""<!DOCTYPE html>
         </div>
 
         <div>
-          <div class="layer-label">Tầng 2 · Chống AI đọc DOM &amp; Accessibility Tree</div>
-          <div class="btn-group" role="group" aria-label="Chế độ chống AI đọc DOM">
-            <button type="button" id="btn-antidom" class="ok-active">🛡️ Chống AI đọc DOM: BẬT</button>
+          <div class="layer-label">Tầng 2 · Gây nhiễu bot đọc DOM &amp; ARIA đơn giản</div>
+          <div class="btn-group" role="group" aria-label="Chế độ làm nhiễu DOM">
+            <button type="button" id="btn-antidom" class="ok-active">🛡️ Làm nhiễu DOM (PUA): BẬT</button>
             <button type="button" id="btn-rotate">🔄 Xoay khóa phiên</button>
-            <button type="button" id="btn-lock-input">🔒 Khóa DOM toàn trang</button>
+            <button type="button" id="btn-lock-input">🔒 Ẩn ô gõ thử</button>
           </div>
         </div>
       </div>
@@ -263,7 +263,7 @@ TEMPLATE = r"""<!DOCTYPE html>
       </div>
 
       <div id="editor-grid" class="editor-grid">
-        <!-- Input Sandbox Column (can be unmounted/locked into Closure Vault for 0% page-wide DOM leak) -->
+        <!-- Input Sandbox Column (can be hidden to inspect protected DOM view cleanly) -->
         <div id="input-col" class="col">
           <div class="col-head">
             <label for="input-box"><strong>1. Ô nhập thử (Gõ tiếng Việt tự do)</strong></label>
@@ -272,31 +272,31 @@ TEMPLATE = r"""<!DOCTYPE html>
           <textarea id="input-box" rows="8" spellcheck="false" placeholder="Gõ họ tên, SĐT, CCCD, email, biển số xe..."></textarea>
         </div>
 
-        <!-- Protected Anti-DOM + Anti-Vision Output Column -->
+        <!-- Protected Output Column -->
         <div class="col">
           <div class="col-head">
-            <span id="protected-title"><strong>2. Khung Hiển Thị Bảo Vệ (Mắt người / Vision AI thấy)</strong></span>
-            <span id="protected-mode-badge" class="badge ok">Vision: Mask · DOM: PUA Cipher</span>
+            <span id="protected-title"><strong>2. Khung Hiển Thị Lexrail Mono</strong></span>
+            <span id="protected-mode-badge" class="badge ok">Vision: Mask · DOM: PUA Obfuscation</span>
           </div>
           <div id="protected-view" class="protected-box anti-dom-on shaping-on" aria-hidden="true"></div>
         </div>
       </div>
     </section>
 
-    <!-- Live AI Agent Attack Simulator -->
+    <!-- Live Naive DOM Bot Simulator -->
     <section class="inspector-card">
       <div class="col-head">
-        <h2>🤖 Giả lập AI Agent đọc DOM &amp; Accessibility Tree (Từ khung bảo vệ số 2)</h2>
-        <span id="leak-badge" class="badge ok">🛡️ 0 PII rò rỉ · ĐÃ CHẶN 100%</span>
+        <h2>🤖 Giả lập bot đọc DOM &amp; ARIA đơn giản (Từ khung số 2)</h2>
+        <span id="leak-badge" class="badge ok">🛡️ 0 ký tự gốc trong innerText &amp; ARIA</span>
       </div>
 
       <div class="leak-grid">
         <div class="stat-box">
-          <span class="k">Ký tự gốc đọc được trong DOM</span>
+          <span class="k">Ký tự gốc đọc trực tiếp từ DOM</span>
           <span id="stat-plain" class="v">0 / 0</span>
         </div>
         <div class="stat-box">
-          <span class="k">PII nhạy cảm AI thu hoạch được</span>
+          <span class="k">PII trích xuất thẳng từ innerText</span>
           <span id="stat-pii" class="v">0 mục</span>
         </div>
         <div class="stat-box">
@@ -304,14 +304,14 @@ TEMPLATE = r"""<!DOCTYPE html>
           <span id="stat-aria" class="v">aria-hidden="true"</span>
         </div>
         <div class="stat-box">
-          <span class="k">Copy-Paste từ khung bảo vệ</span>
-          <span id="stat-copy" class="v">Chỉ ra mã PUA rác</span>
+          <span class="k">Copy-Paste từ khung số 2</span>
+          <span id="stat-copy" class="v">Chỉ ra mã PUA</span>
         </div>
       </div>
 
       <div class="col">
         <div class="col-head">
-          <span style="color: var(--muted);">Kết quả thực tế khi AI Agent chạy <code>protectedView.innerText</code>:</span>
+          <span style="color: var(--muted);">Kết quả thực tế khi bot chạy <code>protectedView.innerText</code>:</span>
           <button type="button" id="btn-hex-toggle" class="link-btn">Xem mã điểm Unicode (U+E0xx)</button>
         </div>
         <div id="dom-dump" class="dom-dump"></div>
@@ -319,11 +319,11 @@ TEMPLATE = r"""<!DOCTYPE html>
     </section>
 
     <section class="card guide">
-      <h2>Cách kiểm chứng ngay</h2>
+      <h2>Cách kiểm chứng &amp; lưu ý giới hạn bảo mật</h2>
       <ul>
-        <li><strong>Thử bôi đen &amp; Copy ở khung số 2:</strong> Dán ra ngoài sẽ chỉ ra các ô vuông mã PUA vô nghĩa (hoặc bấm <strong>Xoay khóa phiên</strong> để thấy chuỗi DOM đổi hoàn toàn trong &lt;3 ms trong khi mắt bạn vẫn đọc bình thường).</li>
-        <li><strong>Bấm “🔒 Khóa DOM toàn trang”:</strong> Ô nhập thử sẽ bị gỡ hẳn khỏi DOM, dữ liệu gốc chỉ nằm trong <em>JavaScript Closure Vault</em> — lúc này ngay cả <code>document.body.innerText</code> toàn trang cũng chứa <strong>0% dữ liệu gốc</strong>.</li>
-        <li><strong>Tắt “Chống AI đọc DOM” để so sánh:</strong> Khung giả lập AI Agent bên dưới sẽ lập tức chuyển đỏ và thu hoạch trọn bộ SĐT, CCCD, Email, Họ tên từ DOM.</li>
+        <li><strong>Thử bôi đen &amp; Copy ở khung số 2:</strong> Dán ra ngoài sẽ chỉ ra mã PUA (bấm <strong>Xoay khóa phiên</strong> để đổi bảng mã PUA tức thời).</li>
+        <li><strong>Tắt “Làm nhiễu DOM (PUA)” để so sánh:</strong> Khung giả lập bot bên dưới sẽ lập tức đọc trọn bộ văn bản gốc từ <code>innerText</code>.</li>
+        <li><strong>Giới hạn quan trọng:</strong> Làm nhiễu PUA <code>cmap</code> chỉ chặn được bot đọc DOM/ARIA đơn giản. Vì tệp font được tải về trình duyệt, kẻ tấn công có chủ đích vẫn có thể đối chiếu đường nét glyph (<code>glyf</code>) để dịch ngược bảng PUA — <strong>tuyệt đối không đưa dữ liệu thật nhạy cảm lên client mà kỳ vọng PUA sẽ bảo mật được</strong>.</li>
       </ul>
     </section>
   </div>
@@ -503,10 +503,10 @@ TEMPLATE = r"""<!DOCTYPE html>
       statCopy.textContent = antiDomEnabled ? "Chỉ ra mã PUA rác" : "Copy ra nguyên văn PII";
 
       if (antiDomEnabled && leakedPlainChars === 0 && leakedPii === 0) {
-        leakBadge.textContent = "🛡️ AN TOÀN — 0 ký tự gốc / 0 PII rò rỉ trong DOM & ARIA";
+        leakBadge.textContent = "🛡️ 0 ký tự gốc trong innerText & ARIA (đã làm nhiễu PUA)";
         leakBadge.className = "badge ok";
       } else {
-        leakBadge.textContent = `⚠️ RÒ RỈ — AI Agent đọc được ${leakedPlainChars} ký tự gốc & ${leakedPii} mục PII!`;
+        leakBadge.textContent = `⚠️ Bot đọc trực tiếp được ${leakedPlainChars} ký tự gốc & ${leakedPii} mục PII`;
         leakBadge.className = "badge warn";
       }
 
@@ -525,7 +525,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     // Anti-DOM Toggle
     btnAntiDom.addEventListener("click", () => {
       antiDomEnabled = !antiDomEnabled;
-      btnAntiDom.textContent = antiDomEnabled ? "🛡️ Chống AI đọc DOM: BẬT" : "⚠️ Chống AI đọc DOM: TẮT";
+      btnAntiDom.textContent = antiDomEnabled ? "🛡️ Làm nhiễu DOM (PUA): BẬT" : "⚠️ Làm nhiễu DOM (PUA): TẮT";
       btnAntiDom.className = antiDomEnabled ? "ok-active" : "";
       renderProtected();
     });
@@ -533,7 +533,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     // Rotate Session Key
     btnRotate.addEventListener("click", () => rotateSessionKey());
 
-    // Page-wide DOM Lock (physically clears & hides input textarea so ZERO plaintext exists anywhere in document.body!)
+    // Hide input textarea to test DOM inspection cleanly
     btnLock.addEventListener("click", () => {
       pageLocked = !pageLocked;
       if (pageLocked) {
@@ -549,7 +549,7 @@ TEMPLATE = r"""<!DOCTYPE html>
         inputCol.classList.remove("hidden");
         chipsWrap.classList.remove("hidden");
         editorGrid.classList.remove("single");
-        btnLock.textContent = "🔒 Khóa DOM toàn trang";
+        btnLock.textContent = "🔒 Ẩn ô gõ thử";
         btnLock.className = "";
         inputBox.focus();
       }
