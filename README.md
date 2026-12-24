@@ -74,12 +74,7 @@ Nếu dùng bản đa chế độ `Lexrail Mono`:
 
 ## Demo trực tiếp
 
-Mở [`demo/index.html`](demo/index.html) qua một local HTTP server bất kỳ (hoặc bật GitHub Pages):
-
-```bash
-python3 -m http.server 8000
-# Mở http://localhost:8000/demo/
-```
+[`demo/index.html`](demo/index.html) đã nhúng sẵn cả 3 tệp `.woff2` dạng base64, nên bạn có thể **mở trực tiếp tệp HTML** trên máy tính/điện thoại (hoặc bật GitHub Pages) mà không cần chạy local HTTP server.
 
 ---
 
