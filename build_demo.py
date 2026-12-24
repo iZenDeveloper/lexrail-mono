@@ -20,7 +20,8 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lexrail Fonts — Demo OpenType GSUB (Inter / Be Vietnam / Mono) + Làm nhiễu DOM</title>
+  <title>Lexrail Fonts — Demo OpenType GSUB (5 họ chữ · 69 biến thể) + Làm nhiễu DOM</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563eb'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='700' fill='white'%3EL%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -111,7 +112,8 @@ TEMPLATE = r"""<!DOCTYPE html>
       padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
       background: var(--bg); color: var(--fg); transition: border-color 0.15s, background 0.15s;
     }
-    button:hover { border-color: var(--primary); }
+    button:hover:not(:disabled) { border-color: var(--primary); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
     button.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
     button.ok-active { background: var(--ok-fg); color: #ffffff; border-color: var(--ok-fg); }
     button:focus-visible, textarea:focus-visible, input:focus-visible {
@@ -209,13 +211,18 @@ TEMPLATE = r"""<!DOCTYPE html>
     <header>
       <div>
         <div class="title-row">
-          <h1>Lexrail — Demo OpenType GSUB (Inter · Be Vietnam · Mono)</h1>
+          <h1>Lexrail — Demo OpenType GSUB (5 họ chữ · 69 biến thể)</h1>
           <span id="font-status" class="badge">Đang khởi tạo font...</span>
           <span id="key-badge" class="badge">🔑 Khóa phiên: ...</span>
         </div>
         <p class="subtitle">
-          <strong>3 họ chữ OpenType GSUB:</strong> <code>Lexrail Sans</code> (kiểu Inter), <code>Lexrail Viet</code> (kiểu Be Vietnam Pro), <code>Lexrail Mono</code> (monospace).
-          <strong>Tầng 2 (PUA Obfuscation):</strong> xáo trộn bảng <code>cmap</code> theo phiên để gây khó cho bot đọc DOM/ARIA đơn giản <em>(không phải mã hóa mật mã — không đưa dữ liệu thật lên client)</em>.
+          <strong>5 họ chữ OpenType GSUB:</strong> <code>Lexrail Sans</code> (Inter), <code>Lexrail Viet</code> (Be Vietnam Pro), <code>Lexrail Serif</code> (Lora), <code>Lexrail Code</code> (JetBrains Mono), <code>Lexrail Mono</code> (Liberation) — hỗ trợ <strong>Regular · Medium · SemiBold · Bold · Italic</strong>.
+          <strong>Tầng 2 (PUA Obfuscation):</strong> xáo trộn bảng <code>cmap</code> theo phiên <em>(không phải mã hóa mật mã — không đưa dữ liệu thật lên client)</em>.
+          <span style="display:inline-flex;gap:8px;margin-left:6px;">
+            <a href="../challenge.html" style="color:var(--primary);text-decoration:none;font-weight:500;">Thử thách Level 2 →</a>
+            <a href="../crm.html" style="color:var(--primary);text-decoration:none;font-weight:500;">Demo CRM →</a>
+            <a href="https://github.com/izendeveloper/lexrail-mono" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;">GitHub ↗</a>
+          </span>
         </p>
       </div>
       <div class="dl-links">
@@ -225,15 +232,28 @@ TEMPLATE = r"""<!DOCTYPE html>
       </div>
     </header>
 
-    <!-- Typeface & Dual-Layer Controls -->
+    <!-- Typeface, Weight & Dual-Layer Controls -->
     <section class="card">
       <div class="layer-row">
         <div>
-          <div class="layer-label">Kiểu chữ (Typeface · 9 biến thể OpenType GSUB)</div>
+          <div class="layer-label">Kiểu chữ (5 họ chữ OpenType GSUB · 100% tiếng Việt NFC)</div>
           <div class="btn-group" role="group" aria-label="Chọn kiểu chữ Lexrail">
-            <button type="button" data-family="sans" class="fam-btn active">Lexrail Sans (kiểu Inter)</button>
-            <button type="button" data-family="viet" class="fam-btn">Lexrail Viet (kiểu Be Vietnam)</button>
-            <button type="button" data-family="mono" class="fam-btn">Lexrail Mono (Code)</button>
+            <button type="button" data-family="sans" class="fam-btn active" aria-pressed="true">Lexrail Sans (Inter)</button>
+            <button type="button" data-family="viet" class="fam-btn" aria-pressed="false">Lexrail Viet (Be Vietnam)</button>
+            <button type="button" data-family="serif" class="fam-btn" aria-pressed="false">Lexrail Serif (Lora)</button>
+            <button type="button" data-family="code" class="fam-btn" aria-pressed="false">Lexrail Code (JetBrains)</button>
+            <button type="button" data-family="mono" class="fam-btn" aria-pressed="false">Lexrail Mono (Liberation)</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="layer-label">Độ đậm &amp; Kiểu nét (Weight / Style)</div>
+          <div class="btn-group" role="group" aria-label="Chọn độ đậm và kiểu nét">
+            <button type="button" data-style="regular" class="sty-btn active" aria-pressed="true">Regular (400)</button>
+            <button type="button" data-style="medium" class="sty-btn" aria-pressed="false">Medium (500)</button>
+            <button type="button" data-style="semibold" class="sty-btn" aria-pressed="false">SemiBold (600)</button>
+            <button type="button" data-style="bold" class="sty-btn" aria-pressed="false">Bold (700)</button>
+            <button type="button" data-style="italic" class="sty-btn" aria-pressed="false">Italic</button>
           </div>
         </div>
       </div>
@@ -345,12 +365,22 @@ TEMPLATE = r"""<!DOCTYPE html>
     // --- Embedded Lexrail Cipher engine (anti-dom/lexrail-cipher.js) ---
     @@LEXRAIL_CIPHER_JS@@
 
-    // --- Embedded gzipped Lexrail TTF binaries (3 typeface families x 3 variants) ---
+    // --- Embedded gzipped Lexrail Regular TTF binaries (5 families x 3 variants) ---
+    // Non-Regular styles (Medium, SemiBold, Bold, Italic) are fetched lazily from ../dist/ and cached.
+    const STYLE_META = {
+      regular:  { tag: "",         label: "Regular",  badge: "Regular" },
+      medium:   { tag: "Medium",   label: "Medium",   badge: "Medium" },
+      semibold: { tag: "SemiBold", label: "SemiBold", badge: "SemiBold" },
+      bold:     { tag: "Bold",     label: "Bold",     badge: "Bold" },
+      italic:   { tag: "Italic",   label: "Italic",   badge: "Italic" },
+    };
+
     const FONT_BUNDLES = {
       sans: {
         label: "Lexrail Sans",
         fallback: "sans-serif",
         prefix: "LexrailSans",
+        styles: ["regular", "medium", "semibold", "bold", "italic"],
         mask: "@@SANS_MASK_GZ_B64@@",
         spoof: "@@SANS_SPOOF_GZ_B64@@",
         default: "@@SANS_DEFAULT_GZ_B64@@",
@@ -359,14 +389,34 @@ TEMPLATE = r"""<!DOCTYPE html>
         label: "Lexrail Viet",
         fallback: "sans-serif",
         prefix: "LexrailViet",
+        styles: ["regular", "medium", "semibold", "bold", "italic"],
         mask: "@@VIET_MASK_GZ_B64@@",
         spoof: "@@VIET_SPOOF_GZ_B64@@",
         default: "@@VIET_DEFAULT_GZ_B64@@",
+      },
+      serif: {
+        label: "Lexrail Serif",
+        fallback: "Georgia, serif",
+        prefix: "LexrailSerif",
+        styles: ["regular", "medium", "semibold", "bold", "italic"],
+        mask: "@@SERIF_MASK_GZ_B64@@",
+        spoof: "@@SERIF_SPOOF_GZ_B64@@",
+        default: "@@SERIF_DEFAULT_GZ_B64@@",
+      },
+      code: {
+        label: "Lexrail Code",
+        fallback: "monospace",
+        prefix: "LexrailCode",
+        styles: ["regular", "medium", "semibold", "bold", "italic"],
+        mask: "@@CODE_MASK_GZ_B64@@",
+        spoof: "@@CODE_SPOOF_GZ_B64@@",
+        default: "@@CODE_DEFAULT_GZ_B64@@",
       },
       mono: {
         label: "Lexrail Mono",
         fallback: "monospace",
         prefix: "LexrailMono",
+        styles: ["regular", "bold", "italic"],
         mask: "@@MONO_MASK_GZ_B64@@",
         spoof: "@@MONO_SPOOF_GZ_B64@@",
         default: "@@MONO_DEFAULT_GZ_B64@@",
@@ -395,15 +445,17 @@ TEMPLATE = r"""<!DOCTYPE html>
 
     // Private in-memory Closure Vault
     let vaultText = DEFAULT_TEXT;
-    let activeFamily = "sans";   // sans | viet | mono
-    let visualMode = "mask";     // mask | spoof | highlight | plain
+    let activeFamily = "sans";      // sans | viet | serif | code | mono
+    let activeStyle = "regular";    // regular | medium | semibold | bold | italic
+    let visualMode = "mask";        // mask | spoof | highlight | plain
     let antiDomEnabled = true;
     let pageLocked = false;
     let showUnicodeHex = false;
 
-    const familyCache = {};      // fam -> { raw: { mask, spoof, default }, baseCmap }
+    const bundleCache = {};         // `${fam}:${style}` -> { raw: { mask, spoof, default }, baseCmap, plainNames }
     let sessionKey = null;
     let cipherGen = 0;
+    let loadSeq = 0;
     let activeCipherFaces = [];
 
     const fontStatus = document.getElementById("font-status");
@@ -429,7 +481,16 @@ TEMPLATE = r"""<!DOCTYPE html>
     const dlSpoof = document.getElementById("dl-spoof");
     const dlDefault = document.getElementById("dl-default");
     const famBtns = [...document.querySelectorAll(".fam-btn")];
+    const styBtns = [...document.querySelectorAll(".sty-btn")];
     const visBtns = [...document.querySelectorAll(".vis-btn")];
+
+    function fontFileName(famKey, variant, styleKey) {
+      const meta = FONT_BUNDLES[famKey];
+      const varSuffix = variant === "default" ? "" : `-${variant[0].toUpperCase()}${variant.slice(1)}`;
+      const tag = STYLE_META[styleKey].tag;
+      const stySuffix = tag ? `-${tag}` : "";
+      return `${meta.prefix}${varSuffix}${stySuffix}.ttf`;
+    }
 
     async function gunzipBase64(b64) {
       const bin = atob(b64);
@@ -441,6 +502,12 @@ TEMPLATE = r"""<!DOCTYPE html>
       return new Uint8Array(buf);
     }
 
+    async function fetchDistTtf(filename) {
+      const res = await fetch(`../dist/${filename}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} (${filename})`);
+      return new Uint8Array(await res.arrayBuffer());
+    }
+
     async function registerFont(family, bytes) {
       const ff = new FontFace(family, bytes);
       await ff.load();
@@ -448,36 +515,70 @@ TEMPLATE = r"""<!DOCTYPE html>
       return ff;
     }
 
-    async function ensureFamilyLoaded(famKey) {
-      if (familyCache[famKey]) return familyCache[famKey];
+    async function ensureBundleLoaded(famKey, styleKey) {
+      const key = `${famKey}:${styleKey}`;
+      if (bundleCache[key]) return bundleCache[key];
       const meta = FONT_BUNDLES[famKey];
-      fontStatus.textContent = `Đang nạp ${meta.label}...`;
+      const st = STYLE_META[styleKey];
+      fontStatus.textContent = `Đang nạp ${meta.label} ${st.label}...`;
       fontStatus.className = "badge";
-      const [mask, spoof, def] = await Promise.all([
-        gunzipBase64(meta.mask),
-        gunzipBase64(meta.spoof),
-        gunzipBase64(meta.default),
-      ]);
+
+      let mask, spoof, def;
+      if (styleKey === "regular") {
+        [mask, spoof, def] = await Promise.all([
+          gunzipBase64(meta.mask),
+          gunzipBase64(meta.spoof),
+          gunzipBase64(meta.default),
+        ]);
+      } else {
+        [mask, spoof, def] = await Promise.all([
+          fetchDistTtf(fontFileName(famKey, "mask", styleKey)),
+          fetchDistTtf(fontFileName(famKey, "spoof", styleKey)),
+          fetchDistTtf(fontFileName(famKey, "default", styleKey)),
+        ]);
+      }
+
+      const plainNames = {
+        mask: `LexrailPlain_${famKey}_${styleKey}_Mask`,
+        spoof: `LexrailPlain_${famKey}_${styleKey}_Spoof`,
+        default: `LexrailPlain_${famKey}_${styleKey}_Default`,
+      };
       const baseCmap = extractCmapFormat4(mask);
       await Promise.all([
-        registerFont(`${meta.label} Mask`, mask),
-        registerFont(`${meta.label} Spoof`, spoof),
-        registerFont(`${meta.label}`, def),
+        registerFont(plainNames.mask, mask),
+        registerFont(plainNames.spoof, spoof),
+        registerFont(plainNames.default, def),
       ]);
-      familyCache[famKey] = { raw: { mask, spoof, default: def }, baseCmap };
-      return familyCache[famKey];
+      bundleCache[key] = { raw: { mask, spoof, default: def }, baseCmap, plainNames };
+      return bundleCache[key];
+    }
+
+    function syncStyleButtons() {
+      const supported = FONT_BUNDLES[activeFamily].styles;
+      if (!supported.includes(activeStyle)) {
+        activeStyle = "regular";
+      }
+      styBtns.forEach((btn) => {
+        const s = btn.dataset.style;
+        const ok = supported.includes(s);
+        btn.disabled = !ok;
+        const isAct = s === activeStyle;
+        btn.classList.toggle("active", isAct);
+        btn.setAttribute("aria-pressed", isAct ? "true" : "false");
+      });
     }
 
     function updateDownloadLabels() {
       const meta = FONT_BUNDLES[activeFamily];
-      dlMask.textContent = `⬇ ${meta.prefix}-Mask.ttf`;
-      dlSpoof.textContent = `⬇ ${meta.prefix}-Spoof.ttf`;
-      dlDefault.textContent = `⬇ ${meta.prefix}.ttf`;
-      protectedTitle.innerHTML = `<strong>2. Khung Hiển Thị ${meta.label}</strong>`;
+      const st = STYLE_META[activeStyle];
+      dlMask.textContent = `⬇ ${fontFileName(activeFamily, "mask", activeStyle)}`;
+      dlSpoof.textContent = `⬇ ${fontFileName(activeFamily, "spoof", activeStyle)}`;
+      dlDefault.textContent = `⬇ ${fontFileName(activeFamily, "default", activeStyle)}`;
+      protectedTitle.innerHTML = `<strong>2. Khung Hiển Thị ${meta.label} ${st.label}</strong>`;
     }
 
     async function rotateSessionKey() {
-      const entry = familyCache[activeFamily];
+      const entry = bundleCache[`${activeFamily}:${activeStyle}`];
       if (!entry) return;
       const t0 = performance.now();
       sessionKey = createSessionKey(entry.baseCmap);
@@ -502,17 +603,35 @@ TEMPLATE = r"""<!DOCTYPE html>
       renderProtected();
     }
 
-    async function switchFamily(famKey) {
-      activeFamily = famKey;
-      famBtns.forEach((x) => x.classList.toggle("active", x.dataset.family === famKey));
+    async function loadActiveFont() {
+      const seq = ++loadSeq;
+      syncStyleButtons();
+      famBtns.forEach((x) => {
+        const isAct = x.dataset.family === activeFamily;
+        x.classList.toggle("active", isAct);
+        x.setAttribute("aria-pressed", isAct ? "true" : "false");
+      });
       updateDownloadLabels();
       try {
-        await ensureFamilyLoaded(famKey);
-        const meta = FONT_BUNDLES[famKey];
-        fontStatus.textContent = `✓ Đã nạp ${meta.label}`;
+        await ensureBundleLoaded(activeFamily, activeStyle);
+        if (seq !== loadSeq) return;
+        const meta = FONT_BUNDLES[activeFamily];
+        const st = STYLE_META[activeStyle];
+        fontStatus.textContent = `✓ Đã nạp ${meta.label} ${st.label}`;
         fontStatus.className = "badge ok";
         await rotateSessionKey();
       } catch (err) {
+        if (seq !== loadSeq) return;
+        if (activeStyle !== "regular") {
+          fontStatus.textContent = "⚠ Mở qua HTTP/GitHub Pages để tải các trọng số ngoài Regular — tạm dùng Regular";
+          fontStatus.className = "badge warn";
+          activeStyle = "regular";
+          syncStyleButtons();
+          updateDownloadLabels();
+          await ensureBundleLoaded(activeFamily, "regular");
+          await rotateSessionKey();
+          return;
+        }
         fontStatus.textContent = "⚠ Lỗi nạp font: " + err.message;
         fontStatus.className = "badge warn";
         renderProtected();
@@ -549,21 +668,24 @@ TEMPLATE = r"""<!DOCTYPE html>
 
     function applyProtectedFont() {
       const meta = FONT_BUNDLES[activeFamily];
+      const entry = bundleCache[`${activeFamily}:${activeStyle}`];
       const useCipher = antiDomEnabled && sessionKey && cipherGen > 0;
       const g = cipherGen;
       let fam;
       let shaping = true;
       if (visualMode === "mask") {
-        fam = useCipher ? `"LexrailCipherMask_${g}", ${meta.fallback}` : `"${meta.label} Mask", ${meta.fallback}`;
+        fam = useCipher ? `"LexrailCipherMask_${g}", ${meta.fallback}` : `"${entry?.plainNames?.mask || meta.label}", ${meta.fallback}`;
       } else if (visualMode === "spoof") {
-        fam = useCipher ? `"LexrailCipherSpoof_${g}", ${meta.fallback}` : `"${meta.label} Spoof", ${meta.fallback}`;
+        fam = useCipher ? `"LexrailCipherSpoof_${g}", ${meta.fallback}` : `"${entry?.plainNames?.spoof || meta.label}", ${meta.fallback}`;
       } else if (visualMode === "highlight") {
-        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${meta.label}", ${meta.fallback}`;
+        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${entry?.plainNames?.default || meta.label}", ${meta.fallback}`;
       } else {
-        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${meta.label}", ${meta.fallback}`;
+        fam = useCipher ? `"LexrailCipherDefault_${g}", ${meta.fallback}` : `"${entry?.plainNames?.default || meta.label}", ${meta.fallback}`;
         shaping = false;
       }
       protectedView.style.fontFamily = fam;
+      protectedView.style.fontWeight = "400";
+      protectedView.style.fontStyle = "normal";
       protectedView.classList.toggle("shaping-on", shaping);
       protectedView.classList.toggle("shaping-off", !shaping);
       protectedView.classList.toggle("anti-dom-on", antiDomEnabled);
@@ -573,11 +695,12 @@ TEMPLATE = r"""<!DOCTYPE html>
     function renderProtected() {
       applyProtectedFont();
       const meta = FONT_BUNDLES[activeFamily];
+      const st = STYLE_META[activeStyle];
       const domString = (antiDomEnabled && sessionKey) ? sessionKey.encode(vaultText) : vaultText;
       protectedView.textContent = domString;
 
       const visLabels = { mask: "Mask", spoof: "Spoof", highlight: "Highlight", plain: "Chữ thường" };
-      protectedBadge.textContent = `${meta.label} · ${visLabels[visualMode]} · DOM: ${antiDomEnabled ? "PUA Cipher" : "Plaintext"}`;
+      protectedBadge.textContent = `${meta.label} ${st.badge} · ${visLabels[visualMode]} · DOM: ${antiDomEnabled ? "PUA Cipher" : "Plaintext"}`;
       protectedBadge.className = "badge " + (antiDomEnabled ? "ok" : "warn");
 
       // Simulate a naive Browser AI Agent inspecting protectedView.innerText
@@ -602,9 +725,20 @@ TEMPLATE = r"""<!DOCTYPE html>
       domDump.textContent = showUnicodeHex ? toUnicodePoints(harvested) : harvested;
     }
 
-    // Typeface Selector Buttons
+    // Typeface & Weight/Style Selector Buttons
     famBtns.forEach((b) => {
-      b.addEventListener("click", () => switchFamily(b.dataset.family));
+      b.addEventListener("click", () => {
+        activeFamily = b.dataset.family;
+        loadActiveFont();
+      });
+    });
+
+    styBtns.forEach((b) => {
+      b.addEventListener("click", () => {
+        if (b.disabled) return;
+        activeStyle = b.dataset.style;
+        loadActiveFont();
+      });
     });
 
     // Visual Layer Buttons
@@ -707,21 +841,21 @@ TEMPLATE = r"""<!DOCTYPE html>
     }
 
     dlMask.addEventListener("click", () => {
-      const meta = FONT_BUNDLES[activeFamily];
-      downloadBytes(familyCache[activeFamily]?.raw?.mask, `${meta.prefix}-Mask.ttf`);
+      const entry = bundleCache[`${activeFamily}:${activeStyle}`];
+      downloadBytes(entry?.raw?.mask, fontFileName(activeFamily, "mask", activeStyle));
     });
     dlSpoof.addEventListener("click", () => {
-      const meta = FONT_BUNDLES[activeFamily];
-      downloadBytes(familyCache[activeFamily]?.raw?.spoof, `${meta.prefix}-Spoof.ttf`);
+      const entry = bundleCache[`${activeFamily}:${activeStyle}`];
+      downloadBytes(entry?.raw?.spoof, fontFileName(activeFamily, "spoof", activeStyle));
     });
     dlDefault.addEventListener("click", () => {
-      const meta = FONT_BUNDLES[activeFamily];
-      downloadBytes(familyCache[activeFamily]?.raw?.default, `${meta.prefix}.ttf`);
+      const entry = bundleCache[`${activeFamily}:${activeStyle}`];
+      downloadBytes(entry?.raw?.default, fontFileName(activeFamily, "default", activeStyle));
     });
 
-    // Initialize with Lexrail Sans (Inter-style)
+    // Initialize with Lexrail Sans Regular
     inputBox.value = vaultText;
-    switchFamily(activeFamily);
+    loadActiveFont();
   </script>
 </body>
 </html>
@@ -746,6 +880,12 @@ def main():
         .replace("@@VIET_MASK_GZ_B64@@", gz_b64("LexrailViet-Mask.ttf"))
         .replace("@@VIET_SPOOF_GZ_B64@@", gz_b64("LexrailViet-Spoof.ttf"))
         .replace("@@VIET_DEFAULT_GZ_B64@@", gz_b64("LexrailViet.ttf"))
+        .replace("@@SERIF_MASK_GZ_B64@@", gz_b64("LexrailSerif-Mask.ttf"))
+        .replace("@@SERIF_SPOOF_GZ_B64@@", gz_b64("LexrailSerif-Spoof.ttf"))
+        .replace("@@SERIF_DEFAULT_GZ_B64@@", gz_b64("LexrailSerif.ttf"))
+        .replace("@@CODE_MASK_GZ_B64@@", gz_b64("LexrailCode-Mask.ttf"))
+        .replace("@@CODE_SPOOF_GZ_B64@@", gz_b64("LexrailCode-Spoof.ttf"))
+        .replace("@@CODE_DEFAULT_GZ_B64@@", gz_b64("LexrailCode.ttf"))
         .replace("@@MONO_MASK_GZ_B64@@", gz_b64("LexrailMono-Mask.ttf"))
         .replace("@@MONO_SPOOF_GZ_B64@@", gz_b64("LexrailMono-Spoof.ttf"))
         .replace("@@MONO_DEFAULT_GZ_B64@@", gz_b64("LexrailMono.ttf"))

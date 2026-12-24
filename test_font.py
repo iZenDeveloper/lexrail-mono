@@ -182,18 +182,54 @@ TEST_CASES = [
 ]
 
 
-FAMILIES = {
-    "mono": ("Lexrail Mono", "LexrailMono"),
-    "sans": ("Lexrail Sans", "LexrailSans"),
-    "viet": ("Lexrail Viet", "LexrailViet"),
-}
+from compile_font import FAMILIES as COMPILER_FAMILIES, STYLES as COMPILER_STYLES, font_file_stem
 
 
-def run_family_tests(fam_key):
-    disp, prefix = FAMILIES[fam_key]
-    font_path = DIST_DIR / f"{prefix}.ttf"
-    mask_path = DIST_DIR / f"{prefix}-Mask.ttf"
-    spoof_path = DIST_DIR / f"{prefix}-Spoof.ttf"
+def verify_metadata(font_path, family_key, variant, style_key):
+    font = TTFont(str(font_path))
+    st = COMPILER_STYLES[style_key]
+    os2 = font["OS/2"]
+    head = font["head"]
+    name_tbl = font["name"]
+    errs = []
+    if os2.usWeightClass != st["weight"]:
+        errs.append(f"usWeightClass={os2.usWeightClass} != {st['weight']}")
+    is_italic_fs = bool(os2.fsSelection & 0x01)
+    is_italic_mac = bool(head.macStyle & 0x02)
+    if is_italic_fs != st["italic"] or is_italic_mac != st["italic"]:
+        errs.append(f"italic flags mismatch (fs={is_italic_fs}, mac={is_italic_mac}, exp={st['italic']})")
+    is_bold_fs = bool(os2.fsSelection & 0x20)
+    is_bold_mac = bool(head.macStyle & 0x01)
+    exp_bold = st["weight"] >= 700
+    if is_bold_fs != exp_bold or is_bold_mac != exp_bold:
+        errs.append(f"bold flags mismatch (fs={is_bold_fs}, mac={is_bold_mac}, exp={exp_bold})")
+    disp = COMPILER_FAMILIES[family_key]["display_family"]
+    n1 = name_tbl.getDebugName(1) or ""
+    n4 = name_tbl.getDebugName(4) or ""
+    n6 = name_tbl.getDebugName(6) or ""
+    if not n1.startswith(disp) or not n4.startswith(disp):
+        errs.append(f"unexpected name1={n1!r} / name4={n4!r} (expected prefix {disp!r})")
+    if not n6.startswith(COMPILER_FAMILIES[family_key]["ps_prefix"]):
+        errs.append(f"unexpected psName={n6!r}")
+    if not st["ribbi"]:
+        n16 = name_tbl.getDebugName(16) or ""
+        n17 = name_tbl.getDebugName(17) or ""
+        if not n16.startswith(disp) or n17 != st["label"]:
+            errs.append(f"non-RIBBI typographic names mismatch: id16={n16!r}, id17={n17!r}")
+    return errs
+
+
+def run_style_tests(fam_key, style_key, run_bench=True):
+    disp = COMPILER_FAMILIES[fam_key]["display_family"]
+    st_label = COMPILER_STYLES[style_key]["label"]
+    font_path = DIST_DIR / f"{font_file_stem(fam_key, 'default', style_key)}.ttf"
+    mask_path = DIST_DIR / f"{font_file_stem(fam_key, 'mask', style_key)}.ttf"
+    spoof_path = DIST_DIR / f"{font_file_stem(fam_key, 'spoof', style_key)}.ttf"
+
+    meta_errs = []
+    for var_key, p in [("default", font_path), ("mask", mask_path), ("spoof", spoof_path)]:
+        for e in verify_metadata(p, fam_key, var_key, style_key):
+            meta_errs.append(f"{p.name}: {e}")
 
     rev, order = build_reverse_cmap(font_path)
     rev_m, order_m = build_reverse_cmap(mask_path)
@@ -201,7 +237,12 @@ def run_family_tests(fam_key):
     passed = 0
     failed = 0
 
-    print(f"=== HarfBuzz Shaping Tests: {disp} ({prefix} — 3 variants) ===\n")
+    print(f"=== HarfBuzz Shaping Tests: {disp} {st_label} ({font_path.stem} — 3 variants) ===")
+    if meta_errs:
+        for e in meta_errs:
+            print(f"[FAIL][META] {e}")
+        failed += len(meta_errs)
+
     for title, text, exp_mask, exp_spoof in TEST_CASES:
         orig, _, orig_tags = shape_to_text(font_path, rev, order, text, "-calt,-ss01,-ss02")
         hl, _, hl_tags = shape_to_text(font_path, rev, order, text, "+calt,-ss01,-ss02")
@@ -216,9 +257,8 @@ def run_family_tests(fam_key):
         ok_spoof = spoofed == exp_spoof and standalone_spoof == exp_spoof
         ok = ok_orig and ok_mask and ok_spoof
 
-        status = "PASS" if ok else "FAIL"
         if not ok:
-            print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
+            print(f"[FAIL] {title} (calt tagged glyphs: {hl_tags})")
             print(f"  ORIG : {orig}")
             print(f"  MASK : {standalone_mask}")
             if not ok_mask:
@@ -226,36 +266,50 @@ def run_family_tests(fam_key):
             print(f"  SPOOF: {standalone_spoof}")
             if not ok_spoof:
                 print(f"  EXP S: {exp_spoof}")
-            print()
-        else:
-            print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
-
-        if ok:
-            passed += 1
-        else:
             failed += 1
+        else:
+            passed += 1
 
-    batch = "\n".join(tc[1] for tc in TEST_CASES) + "\n"
-    t0 = time.perf_counter()
-    for _ in range(20):
-        subprocess.run(
-            ["hb-shape", str(spoof_path), "--no-positions"],
-            input=batch, text=True, stdout=subprocess.DEVNULL, check=True
-        )
-    elapsed_ms = (time.perf_counter() - t0) * 1000
-    print(f"\n[{disp}] Summary: {passed}/{passed + failed} passed (all 3 variants) | 20 batches: {elapsed_ms:.1f} ms\n")
+    bench_str = ""
+    if run_bench:
+        batch = "\n".join(tc[1] for tc in TEST_CASES) + "\n"
+        t0 = time.perf_counter()
+        for _ in range(20):
+            subprocess.run(
+                ["hb-shape", str(spoof_path), "--no-positions"],
+                input=batch, text=True, stdout=subprocess.DEVNULL, check=True
+            )
+        elapsed_ms = (time.perf_counter() - t0) * 1000
+        bench_str = f" | 20 batches: {elapsed_ms:.1f} ms"
+    print(f"[{disp} {st_label}] Summary: {passed}/{passed + failed} passed (3 variants, metadata OK={not meta_errs}){bench_str}\n")
     return passed, failed
 
 
 def main():
-    sel = [a for a in sys.argv[1:] if a in FAMILIES] or list(FAMILIES.keys())
+    args = sys.argv[1:]
+    sel_families = [a for a in args if a in COMPILER_FAMILIES] or list(COMPILER_FAMILIES.keys())
+    sel_styles = [a for a in args if a in COMPILER_STYLES] or list(COMPILER_STYLES.keys())
+    unknown = [a for a in args if a not in COMPILER_FAMILIES and a not in COMPILER_STYLES]
+    if unknown:
+        print(f"Unknown argument(s): {unknown}. Use families {list(COMPILER_FAMILIES)} and/or styles {list(COMPILER_STYLES)}.")
+        sys.exit(2)
+
     total_passed = 0
     total_failed = 0
-    for fk in sel:
-        p, f = run_family_tests(fk)
-        total_passed += p
-        total_failed += f
-    print(f"ALL FAMILIES TOTAL: {total_passed}/{total_passed + total_failed} passed across {len(sel)} families ({len(sel) * 3} font variants)")
+    style_runs = 0
+    for fk in sel_families:
+        fam_styles = COMPILER_FAMILIES[fk]["styles"]
+        for sk in sel_styles:
+            if sk not in fam_styles:
+                continue
+            p, f = run_style_tests(fk, sk, run_bench=(sk == "regular"))
+            total_passed += p
+            total_failed += f
+            style_runs += 1
+    print(
+        f"ALL FAMILIES TOTAL: {total_passed}/{total_passed + total_failed} passed across "
+        f"{len(sel_families)} families / {style_runs} family-styles ({style_runs * 3} font variants)"
+    )
     sys.exit(0 if total_failed == 0 else 1)
 
 

@@ -6,13 +6,16 @@ visual highlighting (calt), solid-block masking (ss01 / standalone Mask), and Vi
 length-preserving spoofing (ss02 / standalone Spoof) directly into OpenType GSUB fonts (.ttf + .woff2).
 
 Supported typeface families (all SIL Open Font License 1.1, 100% Vietnamese NFC coverage):
-  - mono : Lexrail Mono (Monospace, based on Liberation Mono)
-  - sans : Lexrail Sans (Neo-grotesque UI Sans, based on Inter)
-  - viet : Lexrail Viet (Vietnamese Geometric Sans, based on Be Vietnam Pro)
+  - sans  : Lexrail Sans  (Neo-grotesque UI Sans, based on Inter — Regular/Medium/SemiBold/Bold/Italic)
+  - viet  : Lexrail Viet  (Vietnamese Geometric Sans, based on Be Vietnam Pro — Regular/Medium/SemiBold/Bold/Italic)
+  - serif : Lexrail Serif (Vietnamese Editorial/Legal Serif, based on Lora — Regular/Medium/SemiBold/Bold/Italic)
+  - code  : Lexrail Code  (Modern Developer Monospace, based on JetBrains Mono — Regular/Medium/SemiBold/Bold/Italic)
+  - mono  : Lexrail Mono  (Classic Monospace, based on Liberation Mono — Regular/Bold/Italic)
 
 Zero JavaScript required at runtime — runs inside the browser/OS HarfBuzz/CoreText text shaper.
 """
 
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import copy
 import os
 import sys
@@ -29,28 +32,80 @@ from fontTools.ttLib.tables._g_l_y_f import Glyph
 REPO_DIR = Path(__file__).resolve().parent
 VENDOR_DIR = REPO_DIR / "vendor"
 OUT_DIR = REPO_DIR / "dist"
+LIBERATION_DIR = Path("/usr/share/fonts/truetype/liberation")
+FONT_VERSION = "0.7.0"
+
+STYLES = {
+    "regular":  {"tag": "Regular",  "label": "Regular",  "weight": 400, "italic": False, "ribbi": True},
+    "medium":   {"tag": "Medium",   "label": "Medium",   "weight": 500, "italic": False, "ribbi": False},
+    "semibold": {"tag": "SemiBold", "label": "SemiBold", "weight": 600, "italic": False, "ribbi": False},
+    "bold":     {"tag": "Bold",     "label": "Bold",     "weight": 700, "italic": False, "ribbi": True},
+    "italic":   {"tag": "Italic",   "label": "Italic",   "weight": 400, "italic": True,  "ribbi": True},
+}
 
 FAMILIES = {
-    "mono": {
-        "base_font": "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
-        "display_family": "Lexrail Mono",
-        "ps_prefix": "LexrailMono",
-        "file_prefix": "LexrailMono",
-        "keep_kern": False,
-    },
     "sans": {
-        "base_font": str(VENDOR_DIR / "Inter-Regular.ttf"),
+        "styles": {
+            "regular":  str(VENDOR_DIR / "Inter-Regular.ttf"),
+            "medium":   str(VENDOR_DIR / "Inter-Medium.ttf"),
+            "semibold": str(VENDOR_DIR / "Inter-SemiBold.ttf"),
+            "bold":     str(VENDOR_DIR / "Inter-Bold.ttf"),
+            "italic":   str(VENDOR_DIR / "Inter-Italic.ttf"),
+        },
         "display_family": "Lexrail Sans",
         "ps_prefix": "LexrailSans",
         "file_prefix": "LexrailSans",
         "keep_kern": True,
     },
     "viet": {
-        "base_font": str(VENDOR_DIR / "BeVietnamPro-Regular.ttf"),
+        "styles": {
+            "regular":  str(VENDOR_DIR / "BeVietnamPro-Regular.ttf"),
+            "medium":   str(VENDOR_DIR / "BeVietnamPro-Medium.ttf"),
+            "semibold": str(VENDOR_DIR / "BeVietnamPro-SemiBold.ttf"),
+            "bold":     str(VENDOR_DIR / "BeVietnamPro-Bold.ttf"),
+            "italic":   str(VENDOR_DIR / "BeVietnamPro-Italic.ttf"),
+        },
         "display_family": "Lexrail Viet",
         "ps_prefix": "LexrailViet",
         "file_prefix": "LexrailViet",
         "keep_kern": True,
+    },
+    "serif": {
+        "styles": {
+            "regular":  str(VENDOR_DIR / "Lora-Regular.ttf"),
+            "medium":   str(VENDOR_DIR / "Lora-Medium.ttf"),
+            "semibold": str(VENDOR_DIR / "Lora-SemiBold.ttf"),
+            "bold":     str(VENDOR_DIR / "Lora-Bold.ttf"),
+            "italic":   str(VENDOR_DIR / "Lora-Italic.ttf"),
+        },
+        "display_family": "Lexrail Serif",
+        "ps_prefix": "LexrailSerif",
+        "file_prefix": "LexrailSerif",
+        "keep_kern": True,
+    },
+    "code": {
+        "styles": {
+            "regular":  str(VENDOR_DIR / "JetBrainsMono-Regular.ttf"),
+            "medium":   str(VENDOR_DIR / "JetBrainsMono-Medium.ttf"),
+            "semibold": str(VENDOR_DIR / "JetBrainsMono-SemiBold.ttf"),
+            "bold":     str(VENDOR_DIR / "JetBrainsMono-Bold.ttf"),
+            "italic":   str(VENDOR_DIR / "JetBrainsMono-Italic.ttf"),
+        },
+        "display_family": "Lexrail Code",
+        "ps_prefix": "LexrailCode",
+        "file_prefix": "LexrailCode",
+        "keep_kern": False,
+    },
+    "mono": {
+        "styles": {
+            "regular": str(LIBERATION_DIR / "LiberationMono-Regular.ttf"),
+            "bold":    str(LIBERATION_DIR / "LiberationMono-Bold.ttf"),
+            "italic":  str(LIBERATION_DIR / "LiberationMono-Italic.ttf"),
+        },
+        "display_family": "Lexrail Mono",
+        "ps_prefix": "LexrailMono",
+        "file_prefix": "LexrailMono",
+        "keep_kern": False,
     },
 }
 
@@ -297,10 +352,83 @@ def gname_seq(cmap, word, suffix="", space_tok="@SPACE"):
     return " ".join(space_tok if ch == " " else cmap[ord(ch)] + suffix for ch in word)
 
 
-def build_font(variant="default", family="mono"):
+def font_file_stem(family, variant="default", style="regular"):
+    """Return canonical output filename stem (backwards-compatible for Regular)."""
+    file_pre = FAMILIES[family]["file_prefix"]
+    var_suffix = "" if variant == "default" else f"-{variant.capitalize()}"
+    style_suffix = "" if style == "regular" else f"-{STYLES[style]['tag']}"
+    return f"{file_pre}{var_suffix}{style_suffix}"
+
+
+def set_font_metadata(font, family_name, ps_family, file_stem, style_key, version=FONT_VERSION):
     """
-    Build one variant of a Lexrail privacy font family:
-      - family  : 'mono' (Lexrail Mono), 'sans' (Lexrail Sans / Inter-style), 'viet' (Lexrail Viet / Be Vietnam Pro-style)
+    Set OFL-compliant OpenType `name`, `OS/2`, and `head` style metadata so multi-weight families
+    group properly on macOS/Windows/Linux/CSS while keeping legacy GDI RIBBI compatibility.
+    """
+    st = STYLES[style_key]
+    style_tag = st["tag"]
+    style_label = st["label"]
+    is_ribbi = st["ribbi"]
+
+    win_family = family_name if is_ribbi else f"{family_name} {style_label}"
+    win_subfamily = style_label if is_ribbi else "Regular"
+    full_name = family_name if style_key == "regular" else f"{family_name} {style_label}"
+    ps_name = f"{ps_family}-{style_tag}"
+    unique_id = f"{file_stem}-{version}"
+    version_str = f"Version {version}"
+
+    name_tbl = font["name"]
+    # Strip any old typographic family/subfamily names (16, 17) so no base-font names leak through
+    name_tbl.names = [r for r in name_tbl.names if r.nameID not in (16, 17)]
+
+    id_map = {
+        1: win_family,
+        2: win_subfamily,
+        3: unique_id,
+        4: full_name,
+        5: version_str,
+        6: ps_name,
+    }
+    seen_ids = set()
+    for rec in name_tbl.names:
+        if rec.nameID in id_map:
+            rec.string = id_map[rec.nameID].encode(rec.getEncoding())
+            seen_ids.add(rec.nameID)
+    # Ensure Windows Unicode BMP (3, 1, 0x409) records exist for all core IDs
+    for nid, val in id_map.items():
+        if name_tbl.getName(nid, 3, 1, 0x409) is None:
+            name_tbl.setName(val, nid, 3, 1, 0x409)
+    # Add Typographic Family/Subfamily (IDs 16/17) for non-RIBBI weights (Medium, SemiBold)
+    if not is_ribbi:
+        name_tbl.setName(family_name, 16, 3, 1, 0x409)
+        name_tbl.setName(style_label, 17, 3, 1, 0x409)
+
+    # Normalize OS/2 weight class & style bits and head.macStyle
+    os2 = font["OS/2"]
+    os2.usWeightClass = st["weight"]
+    fs = os2.fsSelection & ~(0x01 | 0x20 | 0x40)  # Clear ITALIC, BOLD, REGULAR
+    if st["italic"]:
+        fs |= 0x01
+    if st["weight"] >= 700:
+        fs |= 0x20
+    if not st["italic"] and st["weight"] < 700:
+        fs |= 0x40
+    os2.fsSelection = fs
+
+    head = font["head"]
+    mac = head.macStyle & ~(0x01 | 0x02)  # Clear BOLD, ITALIC
+    if st["weight"] >= 700:
+        mac |= 0x01
+    if st["italic"]:
+        mac |= 0x02
+    head.macStyle = mac
+
+
+def build_font(variant="default", family="mono", style="regular", write_fea=None):
+    """
+    Build one variant & weight/style of a Lexrail privacy font family:
+      - family  : 'sans', 'viet', 'serif', 'code', 'mono'
+      - style   : 'regular', 'medium', 'semibold', 'bold', 'italic' (per family availability)
       - variant :
           'default' -> calt = Highlight underline, ss01 = Mask, ss02 = Spoof
           'mask'    -> calt = Auto Mask (████) immediately without needing ss01
@@ -308,29 +436,33 @@ def build_font(variant="default", family="mono"):
     """
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     fam = FAMILIES[family]
-    base_font_path = fam["base_font"]
+    if style not in fam["styles"]:
+        raise ValueError(f"Style '{style}' not available for family '{family}' (available: {list(fam['styles'])})")
+    base_font_path = fam["styles"][style]
     disp = fam["display_family"]
     ps_pre = fam["ps_prefix"]
-    file_pre = fam["file_prefix"]
 
     variant_meta = {
-        "default": (disp,            f"{ps_pre}-Regular",      file_pre),
-        "mask":    (f"{disp} Mask",  f"{ps_pre}Mask-Regular",  f"{file_pre}-Mask"),
-        "spoof":   (f"{disp} Spoof", f"{ps_pre}Spoof-Regular", f"{file_pre}-Spoof"),
+        "default": (disp,            ps_pre),
+        "mask":    (f"{disp} Mask",  f"{ps_pre}Mask"),
+        "spoof":   (f"{disp} Spoof", f"{ps_pre}Spoof"),
     }
-    family_name, ps_name, file_stem = variant_meta[variant]
+    family_name, ps_family = variant_meta[variant]
+    file_stem = font_file_stem(family, variant, style)
     out_ttf = OUT_DIR / f"{file_stem}.ttf"
     out_woff2 = OUT_DIR / f"{file_stem}.woff2"
     out_fea = OUT_DIR / f"{file_stem}.fea"
+    if write_fea is None:
+        write_fea = (style == "regular")
 
-    print(f"\n[{family.upper()}:{variant.upper()}] Loading base font: {base_font_path}")
+    print(f"\n[{family.upper()}:{style.upper()}:{variant.upper()}] Loading base font: {base_font_path}")
     font = TTFont(base_font_path)
 
     # 1. Subset base font to ASCII + full Vietnamese NFC + mask block so WOFF2 stays ultra-compact
     options = Options()
     options.layout_features = ["kern"] if fam["keep_kern"] else []
     options.glyph_names = True    # Preserve readable .pii_* / .safe names
-    options.name_IDs = [0, 1, 2, 3, 4, 5, 6]
+    options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 16, 17]
     subsetter = Subsetter(options=options)
     subsetter.populate(text=SUBSET_TEXT)
     subsetter.subset(font)
@@ -340,17 +472,8 @@ def build_font(variant="default", family="mono"):
         if tbl in font:
             del font[tbl]
 
-    # Set distinct OFL-compliant font family names so all 9 fonts install cleanly side-by-side
-    name_tbl = font["name"]
-    for rec in name_tbl.names:
-        if rec.nameID in (1, 4):
-            rec.string = family_name.encode(rec.getEncoding())
-        elif rec.nameID == 6:
-            rec.string = ps_name.encode(rec.getEncoding())
-        elif rec.nameID == 3:
-            rec.string = f"{file_stem}-0.6.0".encode(rec.getEncoding())
-        elif rec.nameID == 5:
-            rec.string = "Version 0.6.0".encode(rec.getEncoding())
+    # Set distinct OFL-compliant font family/weight/style metadata
+    set_font_metadata(font, family_name, ps_family, file_stem, style)
 
     mask_g = ensure_mask_glyph(font)
     cmap = font.getBestCmap()
@@ -798,8 +921,9 @@ def build_font(variant="default", family="mono"):
     ordered_lines = other_lines[:calt_idx] + to_lines + [""] + other_lines[calt_idx:]
     fea_text = "\n".join(ordered_lines) + "\n"
 
-    out_fea.write_text(fea_text, encoding="utf-8")
-    print(f"Generated OpenType feature file: {out_fea} ({len(fea_text):,} chars)")
+    if write_fea:
+        out_fea.write_text(fea_text, encoding="utf-8")
+        print(f"Generated OpenType feature file: {out_fea} ({len(fea_text):,} chars)")
 
     # 4. Compile .fea into OpenType GSUB table
     addOpenTypeFeaturesFromString(font, fea_text)
@@ -813,21 +937,61 @@ def build_font(variant="default", family="mono"):
     font.save(str(out_woff2))
     woff2_size = out_woff2.stat().st_size
 
-    print(f"  TTF:   {out_ttf} ({ttf_size / 1024:.1f} KB)")
-    print(f"  WOFF2: {out_woff2} ({woff2_size / 1024:.1f} KB)")
-    return out_ttf, out_woff2
+    print(f"  TTF:   {out_ttf.name} ({ttf_size / 1024:.1f} KB) | WOFF2: {out_woff2.name} ({woff2_size / 1024:.1f} KB)")
+    return str(out_ttf), str(out_woff2)
+
+
+def _build_task(task):
+    fam_key, style_key, var_key, write_fea = task
+    return build_font(variant=var_key, family=fam_key, style=style_key, write_fea=write_fea)
 
 
 if __name__ == "__main__":
     all_families = list(FAMILIES.keys())
+    all_styles = list(STYLES.keys())
     all_variants = ["default", "mask", "spoof"]
-    args = sys.argv[1:]
+
+    args = []
+    write_all_fea = False
+    serial = False
+    for a in sys.argv[1:]:
+        if a == "--all-fea":
+            write_all_fea = True
+        elif a == "--serial":
+            serial = True
+        else:
+            args.append(a)
+
     sel_families = [a for a in args if a in FAMILIES] or all_families
+    sel_styles = [a for a in args if a in STYLES] or all_styles
     sel_variants = [a for a in args if a in all_variants] or all_variants
-    unknown = [a for a in args if a not in FAMILIES and a not in all_variants]
+    unknown = [a for a in args if a not in FAMILIES and a not in STYLES and a not in all_variants]
     if unknown:
-        print(f"Unknown argument(s): {unknown}. Use families {all_families} and/or variants {all_variants}.")
+        print(
+            f"Unknown argument(s): {unknown}.\n"
+            f"Use families {all_families}, styles {all_styles}, variants {all_variants}, "
+            f"or flags [--all-fea] [--serial]."
+        )
         sys.exit(2)
+
+    tasks = []
     for fam_key in sel_families:
-        for var_key in sel_variants:
-            build_font(variant=var_key, family=fam_key)
+        fam_styles = FAMILIES[fam_key]["styles"]
+        for style_key in sel_styles:
+            if style_key not in fam_styles:
+                continue
+            for var_key in sel_variants:
+                w_fea = True if write_all_fea else (style_key == "regular")
+                tasks.append((fam_key, style_key, var_key, w_fea))
+
+    print(f"Compiling {len(tasks)} Lexrail font variant(s) across {len(sel_families)} family/families...")
+    if serial or len(tasks) <= 2:
+        for t in tasks:
+            _build_task(t)
+    else:
+        workers = min(os.cpu_count() or 2, 6, len(tasks))
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(_build_task, t) for t in tasks]
+            for fut in as_completed(futs):
+                fut.result()
+    print(f"\nDone! Compiled {len(tasks)} font variant(s) into {OUT_DIR}")
