@@ -39,12 +39,9 @@ GIVENS = [
 ]
 
 
+from compile_font import FAMILIES as COMPILER_FAMILIES, STYLES as COMPILER_STYLES, font_file_stem
+
 DIST_DIR = Path(__file__).resolve().parent / "dist"
-MASK_FONTS = {
-    "mono": DIST_DIR / "LexrailMono-Mask.ttf",
-    "sans": DIST_DIR / "LexrailSans-Mask.ttf",
-    "viet": DIST_DIR / "LexrailViet-Mask.ttf",
-}
 
 
 def scan_font(font_path):
@@ -106,14 +103,30 @@ def scan_font(font_path):
 
 
 def main():
-    sel = [a for a in sys.argv[1:] if a in MASK_FONTS] or list(MASK_FONTS.keys())
+    args = sys.argv[1:]
+    all_styles_flag = "--all-styles" in args
+    args = [a for a in args if a != "--all-styles"]
+    sel_families = [a for a in args if a in COMPILER_FAMILIES] or list(COMPILER_FAMILIES.keys())
+    sel_styles = [a for a in args if a in COMPILER_STYLES] or (list(COMPILER_STYLES.keys()) if all_styles_flag else ["regular"])
+    unknown = [a for a in args if a not in COMPILER_FAMILIES and a not in COMPILER_STYLES]
+    if unknown:
+        print(f"Unknown argument(s): {unknown}. Use families {list(COMPILER_FAMILIES)}, styles {list(COMPILER_STYLES)}, or --all-styles.")
+        sys.exit(2)
+
     all_ok = True
-    for fk in sel:
-        if not scan_font(MASK_FONTS[fk]):
-            all_ok = False
+    scanned = 0
+    for fk in sel_families:
+        fam_styles = COMPILER_FAMILIES[fk]["styles"]
+        for sk in sel_styles:
+            if sk not in fam_styles:
+                continue
+            font_path = DIST_DIR / f"{font_file_stem(fk, 'mask', sk)}.ttf"
+            if not scan_font(font_path):
+                all_ok = False
+            scanned += 1
     if not all_ok:
         sys.exit(1)
-    print(f"PASS: 0 leaked person names across {len(sel)} font families!")
+    print(f"PASS: 0 leaked person names across {scanned} Mask font file(s) ({len(sel_families)} families)!")
 
 
 if __name__ == "__main__":
