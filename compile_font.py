@@ -75,13 +75,21 @@ GEO_INHIBITOR_EXCEPTIONS = [
 ]
 
 # Common Vietnamese middle names (used to guard ambiguous static phrases like "Nguyễn Thị Hoàng Mai",
-# "Phạm Thị Hạnh Phúc", "Lê Văn An Toàn" and "Nguyễn Văn Trường Giang")
+# "Phạm Thị Hạnh Phúc", "Lê Văn An Toàn", "Nguyễn Tiến Thành Công", "Lưu Hà Trường Giang")
 VN_MIDDLE_NAMES = [
     "Thị", "Văn", "Minh", "Đức", "Quốc", "Gia", "Ngọc", "Thu", "Quang", "Hữu",
     "Thanh", "Phương", "Kim", "Bảo", "Xuân", "Anh", "Thái", "Công", "Đình", "Nhật",
     "Khánh", "Hoài", "Thiên", "Tấn", "Trung", "Trọng", "Mỹ", "Diệu", "Bích", "Hải",
-    "Lan", "Thảo", "Tuyết", "Như", "Hoàng", "Thúy", "Hồng", "Tuấn", "Việt", "Đức"
+    "Lan", "Thảo", "Tuyết", "Như", "Hoàng", "Thúy", "Hồng", "Tuấn", "Việt",
+    "Mạnh", "Tiến", "Duy", "Chí", "Thùy", "Hà", "Hòa", "Thành", "Đại",
+    "Trí", "Bá", "Sỹ", "Sĩ", "Đăng", "Vũ", "Ngân", "Ánh", "Châu", "Trúc",
+    "Cẩm", "Thế", "Nhân", "Khải", "Khang", "Linh", "Tú", "An", "Phúc", "Lộc",
+    "Tài", "Tâm", "Sơn", "Huy", "Nam", "Vinh", "Hùng", "Dũng", "Cường", "Kiên",
+    "Long", "Quân", "Tùng", "Phong", "Thịnh", "Thắng", "Khôi", "Khoa", "Toàn", "Đạt"
 ]
+
+# Single-letter accented Vietnamese given names (e.g. "Nguyễn Thị Như Ý", "chị Ý", "Nguyễn Á")
+VN_SINGLE_NAME_CHARS = "ÝÁÍÚÊÔƠƯ"
 
 # Static non-person capitalized phrases to mark .safe before name detection
 # Note: "Hoàng Long" removed (common person name; "công ty Hoàng Long" is handled by GEO_ORG_INHIBITORS)
@@ -100,6 +108,11 @@ AMBIGUOUS_PERSON_STATIC_PHRASES = {
     "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Hạnh Phúc"
 }
 
+# Static phrases that only become person names immediately after a surname or honorific (e.g. "Nguyễn Việt Nam")
+SURNAME_ONLY_STATIC_PHRASES = {
+    "Việt Nam",
+}
+
 # Positive honorifics before 1-2 syllable given names (lowercase & Title Case)
 HONORIFIC_PREFIXES = [
     "anh", "Anh", "chị", "Chị", "ông", "Ông", "bà", "Bà",
@@ -107,15 +120,24 @@ HONORIFIC_PREFIXES = [
 ]
 
 # Non-PII number prefixes that inhibit CCCD/Phone/Card detection
-# Use explicit 2-word phrases for "đơn" so "Hủy đơn 0987.654.321" still masks the phone number!
+# Use explicit multi-word phrases for "đơn" so "Hủy đơn 0987.654.321" still masks the phone number,
+# and include "số" variants like "Hóa đơn số 079094012839"!
 NON_PII_NUM_PREFIXES = [
-    "mã đơn", "Mã đơn", "Mã Đơn",
-    "vận đơn", "Vận đơn", "Vận Đơn",
+    "mã đơn số", "Mã đơn số", "mã đơn", "Mã đơn", "Mã Đơn",
+    "vận đơn số", "Vận đơn số", "vận đơn", "Vận đơn", "Vận Đơn",
+    "hóa đơn số", "Hóa đơn số", "Hóa Đơn số", "Hóa Đơn Số",
     "hóa đơn", "Hóa đơn", "Hóa Đơn",
     "số đơn", "Số đơn", "Số Đơn",
-    "đơn hàng", "Đơn hàng", "Đơn Hàng",
+    "đơn hàng số", "Đơn hàng số", "đơn hàng", "Đơn hàng", "Đơn Hàng",
+    "hợp đồng số", "Hợp đồng số", "biên lai số", "Biên lai số",
+    "chứng từ số", "Chứng từ số",
     "SKU", "GD", "lô", "mã", "Mã"
 ]
+
+# Order-like prefixes that may also precede a customer's 10-digit mobile phone ("Đơn hàng: 0987654321")
+ORDER_MOBILE_GUARD_PREFIXES = {
+    "đơn hàng", "Đơn hàng", "Đơn Hàng",
+}
 
 # Bank account prefixes
 BANK_PREFIXES = [
@@ -158,7 +180,8 @@ SPOOF_WORD_MAP = {
     "Cường": "Khang", "Khang": "Nghĩa", "Nghĩa": "Thắng", "Thắng": "Thịnh", "Thịnh": "Cường",
     "Giang": "Khang",
     "Phương": "Nguyên", "Nguyên": "Trường", "Trường": "Thương", "Thương": "Nguyệt", "Nguyệt": "Phương",
-    "Hà": "An", "An": "My", "My": "Vy", "Vy": "Tú", "Tú": "Ly", "Ly": "Hà"
+    "Hà": "An", "An": "My", "My": "Vy", "Vy": "Tú", "Tú": "Ly", "Ly": "Hà",
+    "Như": "Kim", "Ý": "Á", "Á": "Ý"
 }
 
 DIGIT_SPOOF = {"0": "7", "1": "4", "2": "9", "3": "6", "4": "1", "5": "8", "6": "3", "7": "0", "8": "5", "9": "2"}
@@ -298,6 +321,7 @@ def build_font(variant="default"):
     # Glyph Classes
     fea.append(f"@SPACE = [{' '.join(space_gs)}];")
     fea.append(f"@VN_UPPER = [{' '.join(vn_upper_gs)}];")
+    fea.append(f"@VN_SINGLE_NAME = [{' '.join(cmap[ord(c)] for c in VN_SINGLE_NAME_CHARS)}];")
     fea.append(f"@VN_UPPER_SAFE = [{' '.join(g + '.safe' for g in vn_upper_gs)}];")
     fea.append(f"@VN_LOWER = [{' '.join(vn_lower_gs)}];")
     fea.append(f"@VN_ALL = [{' '.join(vn_all_gs)}];")
@@ -369,6 +393,10 @@ def build_font(variant="default"):
             ign_seq = " ".join(ign_parts)
             for pref in person_lead_prefixes:
                 fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
+        elif phrase in SURNAME_ONLY_STATIC_PHRASES:
+            ign_seq = " ".join(ign_parts)
+            for pref in list(dict.fromkeys(HONORIFIC_PREFIXES + VN_SURNAMES)):
+                fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
         fea.append(f"    sub {' '.join(parts)};")
     fea.append("  } InhibitStaticPhrases;")
 
@@ -380,12 +408,29 @@ def build_font(variant="default"):
     fea.append(f"    sub @VN_UPPER_SAFE {space_g} @VN_UPPER' lookup ToSafeUpper;")
     fea.append("  } InhibitGeoOrgProp;")
 
-    # Inhibit non-PII numbers after "đơn", "vận", "hóa", "SKU", "GD", "lô", "mã"
+    # Inhibit non-PII numbers after "mã đơn", "hóa đơn số", "đơn hàng", "SKU", etc.
+    # NEVER inhibit formatted Vietnam mobile phones (0987.654.321, 098-765-4321, 0987 654 321),
+    # and after "đơn hàng", allow 10-digit mobile numbers (0[35789]xxxxxxxx) to be masked as phones!
+    g0 = cmap[ord("0")]
+    colon_g = cmap[ord(":")]
     fea.append("  lookup InhibitNonPiiNum {")
+    # Global formatted-phone exemptions (4-3-3 and 3-3-4 with dot/dash/space)
+    fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT;")
+    fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT;")
+    fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @DIGIT;")
+    fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT @DIGIT;")
     for kw in NON_PII_NUM_PREFIXES:
         seq = gname_seq(cmap, kw)
+        if kw in ORDER_MOBILE_GUARD_PREFIXES:
+            # 11+ digit order IDs starting with 0[35789] -> safe; 10-digit contiguous mobile -> do NOT inhibit
+            d9 = " ".join(["@DIGIT"] * 9)
+            d8 = " ".join(["@DIGIT"] * 8)
+            fea.append(f"    sub {seq} {space_g} {g0}' lookup ToSafeNum @MOBILE_AFTER_84 {d9};")
+            fea.append(f"    sub {seq} {colon_g} {space_g} {g0}' lookup ToSafeNum @MOBILE_AFTER_84 {d9};")
+            fea.append(f"    ignore sub {seq} {space_g} {g0}' @MOBILE_AFTER_84 {d8};")
+            fea.append(f"    ignore sub {seq} {colon_g} {space_g} {g0}' @MOBILE_AFTER_84 {d8};")
         fea.append(f"    sub {seq} {space_g} @DIGIT' lookup ToSafeNum;")
-        fea.append(f"    sub {seq} {cmap[ord(':')]} {space_g} @DIGIT' lookup ToSafeNum;")
+        fea.append(f"    sub {seq} {colon_g} {space_g} @DIGIT' lookup ToSafeNum;")
     fea.append("  } InhibitNonPiiNum;")
     fea.append("  lookup InhibitNonPiiNumProp {")
     fea.append("    sub @DIGIT_SAFE @DIGIT' lookup ToSafeNum;")
@@ -492,39 +537,48 @@ def build_font(variant="default"):
     fea.append(f"    sub {g_nz} @DIGIT {g_az} {dash_g} {d4} @DIGIT' lookup ToPiiNum;")
     fea.append("  } DetectPlate;")
 
-    # --- Phase 8: Vietnamese Full Names (40 Surnames + 1..3 Capitalized Syllables + Honorifics) ---
+    # --- Phase 8: Vietnamese Full Names (40 Surnames + 1..3 Capitalized Syllables + Single-letter Ý/Á + Honorifics) ---
     fea.append("  lookup DetectNameSurname {")
     for sur in VN_SURNAMES:
         tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
-        # Only trigger when followed by space + capitalized Vietnamese word (not .safe!)
+        # Only trigger when followed by space + capitalized Vietnamese word (not .safe!) or single-letter name (Ý, Á...)
         fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_LOWER;")
+        fea.append(f"    sub {tagged} {space_g} @VN_SINGLE_NAME;")
     fea.append("  } DetectNameSurname;")
 
-    # Honorific + Capitalized Name ("anh Minh", "chị Hoa", "ông Hùng")
+    # Honorific + Capitalized Name ("anh Minh", "chị Hoa", "chị Ý")
     fea.append("  lookup DetectNameHonorific {")
     for hon in HONORIFIC_PREFIXES:
         seq = gname_seq(cmap, hon)
         fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+        fea.append(f"    ignore sub {seq} {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+        fea.append(f"    sub {seq} {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } DetectNameHonorific;")
 
-    # Propagate .pii_name across current syllable, then hop across space to next capitalized syllable (up to 4-syllable full names!)
+    # Propagate .pii_name across current syllable, then hop across space to next capitalized syllable (up to 4-syllable full names, incl. single-letter Ý/Á!)
     fea.append("  lookup PropagateNameSyllable1 {")
     fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
     fea.append("  } PropagateNameSyllable1;")
     fea.append("  lookup HopNameWord2 {")
     fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } HopNameWord2;")
     fea.append("  lookup PropagateNameSyllable2 {")
     fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
     fea.append("  } PropagateNameSyllable2;")
     fea.append("  lookup HopNameWord3 {")
     fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } HopNameWord3;")
     fea.append("  lookup PropagateNameSyllable3 {")
     fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
     fea.append("  } PropagateNameSyllable3;")
     fea.append("  lookup HopNameWord4 {")
     fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } HopNameWord4;")
     fea.append("  lookup PropagateNameSyllable4 {")
     fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")

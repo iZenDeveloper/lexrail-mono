@@ -149,6 +149,36 @@ TEST_CASES = [
         "Bệnh Viện Nguyễn Tri Phương và Tập Đoàn Trần Anh tại Hà Nội.",
         "Bệnh Viện Nguyễn Tri Phương và Tập Đoàn Trần Anh tại Hà Nội.",
     ),
+    (
+        "Hồi quy #9: Tên một chữ cái có dấu (Nguyễn Thị Như Ý, chị Ý vs nước Ý)",
+        "Gặp Nguyễn Thị Như Ý và chị Ý vừa đi du lịch nước Ý về.",
+        "Gặp ██████ ███ ███ █ và chị █ vừa đi du lịch nước Ý về.",
+        "Gặp Trương Thu Kim Á và chị Á vừa đi du lịch nước Ý về.",
+    ),
+    (
+        "Hồi quy #10: Tên đệm mới (Tiến, Hà, Mạnh, Đại) + cụm trùng tên công ty/trường",
+        "Nguyễn Tiến Thành Công và Lưu Hà Trường Giang đang làm việc.",
+        "██████ ████ █████ ████ và ███ ██ ██████ █████ đang làm việc.",
+        "Trương Thái Trọng Đình và Chu An Thương Khang đang làm việc.",
+    ),
+    (
+        "Hồi quy #11: [Họ] Việt Nam vs tại Việt Nam",
+        "Hồ sơ Nguyễn Việt Nam và Trần Việt Nam sống tại Việt Nam.",
+        "Hồ sơ ██████ ████ ███ và ████ ████ ███ sống tại Việt Nam.",
+        "Hồ sơ Trương Vinh Sơn và Phạm Vinh Sơn sống tại Việt Nam.",
+    ),
+    (
+        "Hồi quy #12: Đơn hàng + SĐT (có dấu chấm và liền 10 số) vs mã đơn 12 số",
+        "Đơn hàng: 0987.654.321 | Đơn hàng: 0987654321 | Đơn hàng: 079094012839.",
+        "Đơn hàng: ████.███.███ | Đơn hàng: ██████████ | Đơn hàng: 079094012839.",
+        "Đơn hàng: 0980.381.694 | Đơn hàng: 0980381694 | Đơn hàng: 079094012839.",
+    ),
+    (
+        "Hồi quy #13: Hóa đơn số / Hợp đồng số 12 chữ số (không che nhầm)",
+        "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ 0912-345-678.",
+        "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ ████-███-███.",
+        "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ 0919-618-305.",
+    ),
 ]
 
 

@@ -338,20 +338,22 @@ TEMPLATE = r"""<!DOCTYPE html>
     const DEFAULT_TTF_GZ_B64 = "@@DEFAULT_TTF_GZ_B64@@";
 
     const DEFAULT_TEXT = [
-      "Gặp anh Nguyễn Trãi tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn và TP. Hồ Chí Minh.",
-      "Chào anh Minh, em là Nguyễn Thị Thu Hà, SĐT 0987.654.321, email ha.ntt@congty.vn.",
-      "CCCD: 079094012839 | Mã đơn: 079094012839 | STK VCB 0011001234567.",
-      "Gọi +84 912-345-678 hoặc (024) 3856-1234. Thẻ 4111 1111 1111 1111 và 9704-2209-1234-5678.",
-      "Xe 29A-123.45 và 29B1-234.56 của Phạm Hoàng Gia Bảo."
+      "Gặp anh Nguyễn\u00A0Trãi tại đường\u00A0Nguyễn\u00A0Trãi, TP.\u00A0Hồ\u00A0Chí\u00A0Minh.",
+      "Khách hàng Nguyễn\u00A0Thị\u00A0Thu\u00A0Hà & Nguyễn\u00A0Thị\u00A0Như\u00A0Ý.",
+      "SĐT: 0987.654.321 | Email: ha.ntt@congty.vn.",
+      "CCCD: 079094012839 | Hóa\u00A0đơn\u00A0số\u00A0079094012839.",
+      "STK\u00A0VCB\u00A00011001234567 | Thẻ 9704-2209-1234-5678.",
+      "Đơn hàng: 0987.654.321 | Mã\u00A0đơn:\u00A0079094012839.",
+      "Xe 29A-123.45 của Phạm\u00A0Hoàng\u00A0Gia\u00A0Bảo (gần trường\u00A0THPT\u00A0Lê\u00A0Quý\u00A0Đôn)."
     ].join("\n");
 
     const CHIPS = [
-      { label: "+ Họ tên", text: "Khách hàng Trần Quang Huy và chị Bích Ngọc. " },
-      { label: "+ SĐT VN", text: "SĐT 0987.654.321 hoặc +84 912-345-678. " },
-      { label: "+ CCCD vs Mã đơn", text: "CCCD 079094012839, Mã đơn 079094012839. " },
-      { label: "+ STK & Thẻ", text: "STK VCB 0011001234567, thẻ 9704-2209-1234-5678. " },
-      { label: "+ Email & Xe", text: "Email duc.nm@fpt.vn, xe 30K-456.78. " },
-      { label: "+ Bẫy tên đường", text: "120 đường Nguyễn Trãi, quận Thanh Xuân, TP. Hồ Chí Minh. " },
+      { label: "+ Họ tên & Ý", text: "Khách hàng Trần\u00A0Quang\u00A0Huy và Nguyễn\u00A0Thị\u00A0Như\u00A0Ý." },
+      { label: "+ SĐT & Đơn hàng", text: "Đơn hàng: 0987.654.321 | +84 912-345-678." },
+      { label: "+ CCCD vs Hóa đơn số", text: "CCCD 079094012839 | Hóa\u00A0đơn\u00A0số\u00A0079094012839." },
+      { label: "+ STK & Thẻ", text: "STK\u00A0VCB\u00A00011001234567 | Thẻ 4532 8190 4421 7638." },
+      { label: "+ Email & Xe", text: "Email duc.nm@fpt.vn | Xe 30K-456.78." },
+      { label: "+ Bẫy địa danh/tổ chức", text: "Bệnh\u00A0Viện\u00A0Nguyễn\u00A0Tri\u00A0Phương, TP.\u00A0Hồ\u00A0Chí\u00A0Minh." },
       { label: "Khôi phục mẫu", reset: true }
     ];
 
