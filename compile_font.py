@@ -1,0 +1,577 @@
+#!/usr/bin/env python3
+"""
+Lexrail Mono OpenType Font Compiler (Target B)
+Compiles Vietnamese PII detection, negative-context inhibition (street/school/order traps),
+visual highlighting (calt), solid-block masking (ss01 / standalone Mask), and Vietnamese
+length-preserving spoofing (ss02 / standalone Spoof) directly into an OpenType GSUB font (.ttf + .woff2).
+
+Base font: Liberation Mono Regular (SIL Open Font License 1.1, 100% Vietnamese NFC coverage).
+Zero JavaScript required at runtime — runs inside the browser/OS HarfBuzz/CoreText text shaper.
+"""
+
+import copy
+import os
+import sys
+import unicodedata
+from pathlib import Path
+
+from fontTools.ttLib import TTFont
+from fontTools.subset import Subsetter, Options
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+BASE_FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+OUT_DIR = Path(__file__).resolve().parent / "dist"
+OUT_TTF = OUT_DIR / "LexrailMono.ttf"
+OUT_WOFF2 = OUT_DIR / "LexrailMono.woff2"
+OUT_FEA = OUT_DIR / "LexrailMono.fea"
+
+# Full Vietnamese NFC alphabet + ASCII printable + mask block
+VN_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ"
+VN_LOWER = "abcdefghijklmnopqrstuvwxyzàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ"
+DIGITS = "0123456789"
+ASCII_PRINT = "".join(chr(c) for c in range(0x20, 0x7F))
+EXTRA_CHARS = "–—•█"
+SUBSET_TEXT = ASCII_PRINT + VN_UPPER + VN_LOWER + EXTRA_CHARS
+
+EMAIL_LOCAL_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-"
+
+# Top 40 Vietnamese surnames (~96% population coverage)
+VN_SURNAMES = [
+    "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ",
+    "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Đinh", "Đào", "Đoàn",
+    "Trịnh", "Mai", "Trương", "Cao", "Lâm", "Lưu",
+    "Tạ", "Phùng", "Lương", "Chu", "Tăng", "Quách", "Lại", "Nghiêm", "Thái",
+    "Châu", "Tống", "Kiều", "Vương", "Triệu", "Khúc"
+]
+
+# Geo / Organization prefixes that inhibit Name detection on following capitalized words
+GEO_ORG_INHIBITORS = [
+    "đường", "Đường", "phố", "Phố", "ngõ", "Ngõ", "ngách", "hẻm", "Hẻm",
+    "quận", "Quận", "huyện", "Huyện", "phường", "Phường", "xã", "Xã",
+    "tỉnh", "Tỉnh", "trường", "Trường", "THPT", "THCS", "ĐH",
+    "cầu", "Cầu", "chợ", "Chợ", "chùa", "Chùa", "lăng", "Lăng",
+    "viện", "Viện", "tàng", "đoàn", "TNHH", "ty", "hàng",
+    "TP.", "Q.", "P.", "BV.", "TX."
+]
+
+# Static non-person capitalized phrases to mark .safe before name detection
+STATIC_SAFE_PHRASES = [
+    "Hồ Chí Minh", "Hà Nội", "Việt Nam", "Hoàng Mai", "Đà Nẵng",
+    "Hải Phòng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Hòa Bình",
+    "Hòa Phát", "Hoàng Long", "Bạch Mai", "Giải Phóng", "Chương Dương",
+    "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Công Khai",
+    "Bảo Mật", "Tài Chính", "Công Nghệ", "Thông Tin", "Cộng Hòa",
+    "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng"
+]
+
+# Positive honorifics before 1-2 syllable given names (lowercase & Title Case)
+HONORIFIC_PREFIXES = [
+    "anh", "Anh", "chị", "Chị", "ông", "Ông", "bà", "Bà",
+    "em", "Em", "chú", "cô", "bác", "BS.", "TS."
+]
+
+# Non-PII number prefixes that inhibit CCCD/Phone/Card detection
+NON_PII_NUM_PREFIXES = [
+    "đơn", "Đơn", "vận", "hóa", "Hóa", "SKU", "GD", "lô", "mã", "Mã"
+]
+
+# Bank account prefixes
+BANK_PREFIXES = [
+    "STK", "TK", "VCB", "MB", "BIDV", "ACB", "TPBank", "VPBank",
+    "Techcombank", "VietinBank", "Vietcombank", "Sacombank", "Agribank"
+]
+
+# Official Vietnam 3-digit mobile prefixes + Hanoi/HCMC landline
+VN_PHONE_PREFIXES = [
+    "032", "033", "034", "035", "036", "037", "038", "039",
+    "052", "055", "056", "058", "059",
+    "070", "076", "077", "078", "079",
+    "081", "082", "083", "084", "085", "086", "087", "088", "089",
+    "090", "091", "092", "093", "094", "096", "097", "098", "099"
+]
+
+# Length-preserving Vietnamese syllable swaps for ss02 Spoof mode (exact same character count!)
+SPOOF_WORD_MAP = {
+    # Surnames (exact length match)
+    "Nguyễn": "Trương", "Trương": "Nghiêm", "Nghiêm": "Nguyễn",
+    "Trần": "Phạm", "Phạm": "Đặng", "Đặng": "Đoàn", "Đoàn": "Phan", "Phan": "Đinh", "Đinh": "Trần",
+    "Hoàng": "Huỳnh", "Huỳnh": "Dương", "Dương": "Lương", "Lương": "Phùng", "Phùng": "Trịnh", "Trịnh": "Hoàng",
+    "Quách": "Triệu", "Triệu": "Vương", "Vương": "Quách",
+    "Lê": "Vũ", "Vũ": "Đỗ", "Đỗ": "Hồ", "Hồ": "Lý", "Lý": "Võ", "Võ": "Tạ", "Tạ": "Lê",
+    "Ngô": "Bùi", "Bùi": "Đào", "Đào": "Mai", "Mai": "Cao", "Cao": "Lâm", "Lâm": "Lưu", "Lưu": "Chu", "Chu": "Ngô",
+    "Thái": "Châu", "Châu": "Tống", "Tống": "Kiều", "Kiều": "Thái",
+    # Common middle & given names (exact length match)
+    "Văn": "Đức", "Đức": "Bảo", "Bảo": "Hải", "Hải": "Huy", "Huy": "Đạt", "Đạt": "Nam", "Nam": "Sơn", "Sơn": "Văn",
+    "Thị": "Thu", "Thu": "Kim", "Kim": "Lan", "Lan": "Hoa", "Hoa": "Chi", "Chi": "Nhi", "Nhi": "Thị",
+    "Anh": "Hân", "Hân": "Lộc", "Lộc": "Phú", "Phú": "Tài", "Tài": "Tâm", "Tâm": "Trí", "Trí": "Vân", "Vân": "Anh",
+    "Gia": "Hữu", "Hữu": "Duy", "Duy": "Tân", "Tân": "Yến", "Yến": "Gia",
+    "Minh": "Tuấn", "Tuấn": "Dũng", "Dũng": "Hùng", "Hùng": "Khoa", "Khoa": "Khôi", "Khôi": "Kiên", "Kiên": "Long", "Long": "Minh",
+    "Ngọc": "Thảo", "Thảo": "Linh", "Linh": "Ngân", "Ngân": "Hiền", "Hiền": "Bích", "Bích": "Diệu", "Diệu": "Ngọc",
+    "Bình": "Quân", "Quân": "Việt", "Việt": "Vinh", "Vinh": "Phúc", "Phúc": "Mạnh", "Mạnh": "Toàn", "Toàn": "Bình",
+    "Quốc": "Công", "Công": "Đình", "Đình": "Nhật", "Nhật": "Xuân", "Xuân": "Tiến", "Tiến": "Thái", "Thái": "Quốc",
+    "Trãi": "Khải", "Khải": "Tùng", "Tùng": "Phát", "Phát": "Nhân", "Nhân": "Sang", "Sang": "Trãi",
+    "Thủy": "Uyên", "Uyên": "Tiên", "Tiên": "Trâm", "Trâm": "Hạnh", "Hạnh": "Thủy",
+    "Quang": "Thanh", "Thanh": "Khánh", "Khánh": "Thành", "Thành": "Trọng", "Trọng": "Trung", "Trung": "Phong", "Phong": "Quang",
+    "Hương": "Trang", "Trang": "Quỳnh", "Quỳnh": "Tuyết", "Tuyết": "Hương",
+    "Cường": "Khang", "Khang": "Nghĩa", "Nghĩa": "Thắng", "Thắng": "Thịnh", "Thịnh": "Cường",
+    "Phương": "Nguyên", "Nguyên": "Trường", "Trường": "Thương", "Thương": "Nguyệt", "Nguyệt": "Phương",
+    "Hà": "An", "An": "My", "My": "Vy", "Vy": "Tú", "Tú": "Ly", "Ly": "Hà"
+}
+
+DIGIT_SPOOF = {"0": "7", "1": "4", "2": "9", "3": "6", "4": "1", "5": "8", "6": "3", "7": "0", "8": "5", "9": "2"}
+
+
+def clone_glyph_with_underline(font, src_name, dst_name, add_bar=False):
+    """Clone a TrueType glyph (and optionally add a crisp bottom underline bar for calt highlight)."""
+    glyf = font["glyf"]
+    hmtx = font["hmtx"]
+    src_g = glyf[src_name]
+    adv, lsb = hmtx[src_name]
+
+    if not add_bar:
+        glyf[dst_name] = copy.deepcopy(src_g)
+        hmtx[dst_name] = (adv, lsb)
+        return
+
+    # Build composite or combined contour glyph with a crisp underline bar at y = -230..-130
+    pen = TTGlyphPen(font.getGlyphSet())
+    if src_g.numberOfContours != 0:
+        src_g.draw(pen, glyf)
+    # Add underline bar spanning full monospace cell width
+    x0, x1 = 40, adv - 40
+    y0, y1 = -240, -140
+    pen.moveTo((x0, y0))
+    pen.lineTo((x1, y0))
+    pen.lineTo((x1, y1))
+    pen.lineTo((x0, y1))
+    pen.closePath()
+    new_g = pen.glyph()
+    glyf[dst_name] = new_g
+    hmtx[dst_name] = (adv, lsb)
+
+
+def gname_seq(cmap, word, suffix=""):
+    return " ".join(cmap[ord(ch)] + suffix for ch in word)
+
+
+def build_font(variant="default"):
+    """
+    Build one variant of Lexrail Mono:
+      - 'default': calt = Highlight underline, ss01 = Mask, ss02 = Spoof
+      - 'mask':    calt = Auto Mask (████) immediately without needing ss01!
+      - 'spoof':   calt = Auto Spoof (Vietnamese fake names/numbers) immediately without needing ss02!
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    variant_meta = {
+        "default": ("Lexrail Mono",       "LexrailMono-Regular",      "LexrailMono"),
+        "mask":    ("Lexrail Mono Mask",  "LexrailMonoMask-Regular",  "LexrailMono-Mask"),
+        "spoof":   ("Lexrail Mono Spoof", "LexrailMonoSpoof-Regular", "LexrailMono-Spoof"),
+    }
+    family_name, ps_name, file_stem = variant_meta[variant]
+    out_ttf = OUT_DIR / f"{file_stem}.ttf"
+    out_woff2 = OUT_DIR / f"{file_stem}.woff2"
+    out_fea = OUT_DIR / f"{file_stem}.fea"
+
+    print(f"\n[{variant.upper()}] Loading base font: {BASE_FONT_PATH}")
+    font = TTFont(BASE_FONT_PATH)
+
+    # 1. Subset base font to ASCII + full Vietnamese NFC + mask block so WOFF2 stays ultra-compact
+    options = Options()
+    options.layout_features = []  # We replace GSUB completely
+    options.glyph_names = True    # Preserve readable .pii_* / .safe names
+    options.name_IDs = [0, 1, 2, 3, 4, 5, 6]
+    subsetter = Subsetter(options=options)
+    subsetter.populate(text=SUBSET_TEXT)
+    subsetter.subset(font)
+
+    for tbl in ("GSUB", "GPOS", "GDEF"):
+        if tbl in font:
+            del font[tbl]
+
+    # Set distinct font family names so all 3 variants can be installed side-by-side on Windows/macOS/Linux
+    name_tbl = font["name"]
+    for rec in name_tbl.names:
+        if rec.nameID in (1, 4):
+            rec.string = family_name.encode(rec.getEncoding())
+        elif rec.nameID == 6:
+            rec.string = ps_name.encode(rec.getEncoding())
+        elif rec.nameID == 3:
+            rec.string = f"{file_stem}-0.5.0".encode(rec.getEncoding())
+
+    cmap = font.getBestCmap()
+    space_g = cmap[0x20]
+    mask_g = cmap[ord("█")]
+    at_g = cmap[ord("@")]
+    dot_g = cmap[ord(".")]
+    dash_g = cmap[ord("-")]
+    plus_g = cmap[ord("+")]
+    lparen_g = cmap[ord("(")]
+    rparen_g = cmap[ord(")")]
+
+    glyph_order = list(font.getGlyphOrder())
+    existing = set(glyph_order)
+
+    def ensure_glyph(src_name, dst_name, add_bar=False):
+        if dst_name not in existing:
+            clone_glyph_with_underline(font, src_name, dst_name, add_bar=add_bar)
+            glyph_order.append(dst_name)
+            existing.add(dst_name)
+
+    # 2. Create tagged glyph planes:
+    #    - .safe        : visually identical uppercase letters inhibited from Name detection
+    #    - .safe_num    : visually identical digits inhibited from Phone/CCCD/Card detection
+    #    - .pii_name    : underlined Vietnamese letters (masked in ss01, spoofed in ss02)
+    #    - .pii_num     : underlined digits (masked in ss01, digit-shifted in ss02)
+    #    - .pii_num_hd  : underlined prefix digits (masked in ss01, preserved in ss02!)
+    #    - .pii_email   : underlined email chars (masked in ss01, spoofed in ss02)
+    vn_upper_gs = [cmap[ord(c)] for c in VN_UPPER]
+    vn_lower_gs = [cmap[ord(c)] for c in VN_LOWER]
+    vn_all_gs = vn_upper_gs + vn_lower_gs
+    digit_gs = [cmap[ord(c)] for c in DIGITS]
+    email_gs = [cmap[ord(c)] for c in EMAIL_LOCAL_CHARS]
+
+    for g in vn_upper_gs:
+        ensure_glyph(g, f"{g}.safe", add_bar=False)
+    for g in digit_gs:
+        ensure_glyph(g, f"{g}.safe_num", add_bar=False)
+        ensure_glyph(g, f"{g}.pii_num", add_bar=True)
+        ensure_glyph(g, f"{g}.pii_num_hd", add_bar=True)
+    for g in vn_all_gs:
+        ensure_glyph(g, f"{g}.pii_name", add_bar=True)
+    for g in email_gs + [at_g]:
+        ensure_glyph(g, f"{g}.pii_email", add_bar=True)
+
+    font.setGlyphOrder(glyph_order)
+    print(f"Total glyphs after creating tagged planes: {len(glyph_order)}")
+
+    # 3. Generate Adobe OpenType Feature (.fea) code implementing the 5-phase Vietnamese PII pipeline
+    fea = []
+    fea.append("languagesystem DFLT dflt;")
+    fea.append("languagesystem latn dflt;")
+    fea.append("languagesystem latn VIT ;")
+    fea.append("")
+
+    # Glyph Classes
+    fea.append(f"@VN_UPPER = [{' '.join(vn_upper_gs)}];")
+    fea.append(f"@VN_UPPER_SAFE = [{' '.join(g + '.safe' for g in vn_upper_gs)}];")
+    fea.append(f"@VN_LOWER = [{' '.join(vn_lower_gs)}];")
+    fea.append(f"@VN_ALL = [{' '.join(vn_all_gs)}];")
+    fea.append(f"@VN_ALL_PII = [{' '.join(g + '.pii_name' for g in vn_all_gs)}];")
+    fea.append(f"@VN_UPPER_PII = [{' '.join(g + '.pii_name' for g in vn_upper_gs)}];")
+    fea.append(f"@VN_LOWER_PII = [{' '.join(g + '.pii_name' for g in vn_lower_gs)}];")
+    fea.append(f"@DIGIT = [{' '.join(digit_gs)}];")
+    fea.append(f"@DIGIT_SAFE = [{' '.join(g + '.safe_num' for g in digit_gs)}];")
+    fea.append(f"@DIGIT_PII = [{' '.join(g + '.pii_num' for g in digit_gs)}];")
+    fea.append(f"@DIGIT_PII_HD = [{' '.join(g + '.pii_num_hd' for g in digit_gs)}];")
+    fea.append(f"@DIGIT_ANY = [@DIGIT @DIGIT_SAFE @DIGIT_PII @DIGIT_PII_HD];")
+    fea.append(f"@EMAIL_CH = [{' '.join(email_gs)}];")
+    fea.append(f"@EMAIL_CH_PII = [{' '.join(g + '.pii_email' for g in email_gs)}];")
+    fea.append(f"@EMAIL_ALL_PII = [@EMAIL_CH_PII {at_g}.pii_email];")
+    fea.append(f"@SEP_PHONE = [{dot_g} {dash_g}];")
+    fea.append(f"@PROV_CENTURY = [{' '.join(cmap[ord(c)] for c in '012345')}];")
+    fea.append(f"@MOBILE_AFTER_84 = [{' '.join(cmap[ord(c)] for c in '35789')}];")
+    fea.append(f"@ALL_PII = [@VN_ALL_PII @DIGIT_PII @DIGIT_PII_HD @EMAIL_ALL_PII];")
+    fea.append("")
+
+    # Helper single-substitution lookups invoked by contextual lookups
+    fea.append("lookup ToSafeUpper { sub @VN_UPPER by @VN_UPPER_SAFE; } ToSafeUpper;")
+    fea.append("lookup ToSafeNum   { sub @DIGIT by @DIGIT_SAFE; } ToSafeNum;")
+    fea.append("lookup ToPiiName   { sub @VN_ALL by @VN_ALL_PII; } ToPiiName;")
+    fea.append("lookup ToPiiNum    { sub @DIGIT by @DIGIT_PII; } ToPiiNum;")
+    fea.append("lookup ToPiiNumHd  { sub @DIGIT by @DIGIT_PII_HD; } ToPiiNumHd;")
+    fea.append("lookup ToPiiEmail  { sub @EMAIL_CH by @EMAIL_CH_PII; sub " + at_g + " by " + at_g + ".pii_email; } ToPiiEmail;")
+    fea.append("")
+
+    # =========================================================================
+    # FEATURE: calt (Core PII Detection + Highlight Underline)
+    # =========================================================================
+    fea.append("feature calt {")
+
+    # --- Phase 1a: Negative Context Inhibition (Geo/Org prefixes -> .safe) ---
+    fea.append("  lookup InhibitGeoOrg1 {")
+    for kw in GEO_ORG_INHIBITORS:
+        seq = gname_seq(cmap, kw)
+        fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToSafeUpper;")
+    fea.append("  } InhibitGeoOrg1;")
+
+    # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Minh Bạch"...) -> mark first capital .safe
+    fea.append("  lookup InhibitStaticPhrases {")
+    for phrase in STATIC_SAFE_PHRASES:
+        words = phrase.split(" ")
+        parts = []
+        for wi, w in enumerate(words):
+            for ci, ch in enumerate(w):
+                g = cmap[ord(ch)]
+                if wi == 0 and ci == 0 and ch in VN_UPPER:
+                    parts.append(f"{g}' lookup ToSafeUpper")
+                else:
+                    parts.append(g)
+            if wi < len(words) - 1:
+                parts.append(space_g)
+        fea.append(f"    sub {' '.join(parts)};")
+    fea.append("  } InhibitStaticPhrases;")
+
+    # Propagate .safe across multi-word street/org/static phrases (including ALL CAPS acronyms like THPT, THCS, TNHH)
+    fea.append("  lookup InhibitGeoOrgProp {")
+    for wlen in range(1, 7):
+        body = " ".join(["@VN_ALL"] * wlen)
+        fea.append(f"    sub @VN_UPPER_SAFE {body} {space_g} @VN_UPPER' lookup ToSafeUpper;")
+    fea.append(f"    sub @VN_UPPER_SAFE {space_g} @VN_UPPER' lookup ToSafeUpper;")
+    fea.append("  } InhibitGeoOrgProp;")
+
+    # Inhibit non-PII numbers after "đơn", "vận", "hóa", "SKU", "GD", "lô", "mã"
+    fea.append("  lookup InhibitNonPiiNum {")
+    for kw in NON_PII_NUM_PREFIXES:
+        seq = gname_seq(cmap, kw)
+        fea.append(f"    sub {seq} {space_g} @DIGIT' lookup ToSafeNum;")
+        fea.append(f"    sub {seq} {cmap[ord(':')]} {space_g} @DIGIT' lookup ToSafeNum;")
+    fea.append("  } InhibitNonPiiNum;")
+    fea.append("  lookup InhibitNonPiiNumProp {")
+    fea.append("    sub @DIGIT_SAFE @DIGIT' lookup ToSafeNum;")
+    fea.append(f"    sub @DIGIT_SAFE {space_g} @DIGIT' lookup ToSafeNum;")
+    fea.append(f"    sub @DIGIT_SAFE @SEP_PHONE @DIGIT' lookup ToSafeNum;")
+    fea.append("  } InhibitNonPiiNumProp;")
+
+    # --- Phase 2: Email Detection (bidirectional: 1 forward + 1 reverse chaining + trailing dot cleanup!) ---
+    fea.append("  lookup DetectEmailSeed {")
+    fea.append(f"    sub @EMAIL_CH' lookup ToPiiEmail {at_g}' lookup ToPiiEmail @EMAIL_CH' lookup ToPiiEmail;")
+    fea.append("  } DetectEmailSeed;")
+    fea.append("  lookup DetectEmailRight {")
+    fea.append("    sub @EMAIL_CH_PII @EMAIL_CH' lookup ToPiiEmail;")
+    fea.append("  } DetectEmailRight;")
+    fea.append("  lookup DetectEmailLeft {")
+    fea.append("    rsub @EMAIL_CH' @EMAIL_CH_PII by @EMAIL_CH_PII;")
+    fea.append("  } DetectEmailLeft;")
+    fea.append("  lookup CleanupEmailTrailingDot {")
+    fea.append(f"    ignore sub {dot_g}.pii_email' @EMAIL_CH_PII;")
+    fea.append(f"    sub {dot_g}.pii_email' by {dot_g};")
+    fea.append("  } CleanupEmailTrailingDot;")
+
+    # --- Phase 3: Payment Card (16 digits: Napas 9704, Visa 4xxx, Mastercard 51-55) ---
+    fea.append("  lookup DetectCard {")
+    g9, g7, g0, g4, g5 = cmap[ord('9')], cmap[ord('7')], cmap[ord('0')], cmap[ord('4')], cmap[ord('5')]
+    card_heads = [
+        f"{g9}' lookup ToPiiNumHd {g7}' lookup ToPiiNumHd {g0}' lookup ToPiiNumHd {g4}' lookup ToPiiNumHd",
+        f"{g4}' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd",
+        f"{g5}' lookup ToPiiNumHd [{cmap[ord('1')]} {cmap[ord('2')]} {cmap[ord('3')]} {cmap[ord('4')]} {cmap[ord('5')]}]' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd"
+    ]
+    d4 = " ".join(["@DIGIT' lookup ToPiiNum"] * 4)
+    d12 = " ".join(["@DIGIT' lookup ToPiiNum"] * 12)
+    for hd in card_heads:
+        # 4-4-4-4 space separated (bare ' on separator keeps contiguous marked run!)
+        fea.append(f"    sub {hd} {space_g}' {d4} {space_g}' {d4} {space_g}' {d4};")
+        # 4-4-4-4 dash separated
+        fea.append(f"    sub {hd} {dash_g}' {d4} {dash_g}' {d4} {dash_g}' {d4};")
+        # 16 contiguous digits
+        fea.append(f"    sub {hd} {d12};")
+    fea.append("  } DetectCard;")
+
+    # --- Phase 4: Vietnamese Phone Numbers (mobile 03x/05x/07x/08x/09x, +84, landline (024)/(028)) ---
+    fea.append("  lookup DetectPhone {")
+    d3 = " ".join(["@DIGIT' lookup ToPiiNum"] * 3)
+    d4 = " ".join(["@DIGIT' lookup ToPiiNum"] * 4)
+    d7 = " ".join(["@DIGIT' lookup ToPiiNum"] * 7)
+
+    # +84 formats
+    g8 = cmap[ord('8')]
+    fea.append(f"    sub {plus_g} {g8}' lookup ToPiiNumHd {g4}' lookup ToPiiNumHd {space_g}' @MOBILE_AFTER_84' lookup ToPiiNumHd @DIGIT' lookup ToPiiNum @DIGIT' lookup ToPiiNum @SEP_PHONE' {d3} @SEP_PHONE' {d3};")
+    fea.append(f"    sub {plus_g} {g8}' lookup ToPiiNumHd {g4}' lookup ToPiiNumHd {space_g}' @MOBILE_AFTER_84' lookup ToPiiNumHd @DIGIT' lookup ToPiiNum @DIGIT' lookup ToPiiNum {space_g}' {d3} {space_g}' {d3};")
+    fea.append(f"    sub {plus_g} {g8}' lookup ToPiiNumHd {g4}' lookup ToPiiNumHd @MOBILE_AFTER_84' lookup ToPiiNumHd {' '.join(['@DIGIT\' lookup ToPiiNum']*8)};")
+
+    # Landline (024) 3856-1234 / (028) 3822 9988
+    g2 = cmap[ord('2')]
+    for last_area in ('4', '8'):
+        ga = cmap[ord(last_area)]
+        fea.append(f"    sub {lparen_g} {g0}' lookup ToPiiNumHd {g2}' lookup ToPiiNumHd {ga}' lookup ToPiiNumHd {rparen_g}' {space_g}' {d4} @SEP_PHONE' {d4};")
+        fea.append(f"    sub {lparen_g} {g0}' lookup ToPiiNumHd {g2}' lookup ToPiiNumHd {ga}' lookup ToPiiNumHd {rparen_g}' {space_g}' {d4} {space_g}' {d4};")
+
+    # All 36 official Vietnam mobile prefixes
+    for pre in VN_PHONE_PREFIXES:
+        p_hd = " ".join(f"{cmap[ord(c)]}' lookup ToPiiNumHd" for c in pre)
+        p_ign = f"{cmap[ord(pre[0])]}' {cmap[ord(pre[1])]} {cmap[ord(pre[2])]}"
+        # 4-3-3 dot/dash: 0987.654.321
+        fea.append(f"    sub {p_hd} @DIGIT' lookup ToPiiNum @SEP_PHONE' {d3} @SEP_PHONE' {d3};")
+        # 4-3-3 space: 0987 654 321
+        fea.append(f"    sub {p_hd} @DIGIT' lookup ToPiiNum {space_g}' {d3} {space_g}' {d3};")
+        # 3-3-4 dot/dash: 098-765-4321
+        fea.append(f"    sub {p_hd} @SEP_PHONE' {d3} @SEP_PHONE' {d4};")
+        # 3-3-4 space: 098 765 4321
+        fea.append(f"    sub {p_hd} {space_g}' {d3} {space_g}' {d4};")
+        # 10 contiguous digits (must NOT be followed by another digit — avoids eating 12-digit CCCD like 079094012839!)
+        fea.append(f"    ignore sub {p_ign} {' '.join(['@DIGIT']*7)} @DIGIT_ANY;")
+        fea.append(f"    sub {p_hd} {d7};")
+    fea.append("  } DetectPhone;")
+
+    # --- Phase 5: Vietnamese CCCD (12 digits: 0[0-9][0-9][0-5] + 8 digits) ---
+    fea.append("  lookup DetectCCCD {")
+    d8 = " ".join(["@DIGIT' lookup ToPiiNum"] * 8)
+    fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT @PROV_CENTURY {' '.join(['@DIGIT']*8)};")
+    fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT @PROV_CENTURY {' '.join(['@DIGIT']*8)} @DIGIT_ANY;")
+    fea.append(f"    sub {g0}' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @PROV_CENTURY' lookup ToPiiNumHd {d8};")
+    fea.append("  } DetectCCCD;")
+
+    # --- Phase 6: Vietnamese Bank Account (8-16 digits after STK / Bank keyword) ---
+    fea.append("  lookup DetectBankSeed {")
+    d6_plain = " ".join(["@DIGIT' lookup ToPiiNum"] * 6)
+    for kw in BANK_PREFIXES:
+        seq = gname_seq(cmap, kw)
+        fea.append(f"    sub {seq} {space_g} @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd {d6_plain};")
+        fea.append(f"    sub {seq} {cmap[ord(':')]} {space_g} @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd {d6_plain};")
+    fea.append("  } DetectBankSeed;")
+    fea.append("  lookup DetectBankProp {")
+    fea.append("    sub @DIGIT_PII @DIGIT' lookup ToPiiNum;")
+    fea.append("  } DetectBankProp;")
+
+    # --- Phase 7: Vietnamese License Plates (e.g. 29A-123.45, 51G-88888, 29B1-234.56) ---
+    fea.append("  lookup DetectPlate {")
+    g_nz = f"[{' '.join(cmap[ord(c)] for c in '123456789')}]"
+    g_az = f"[{' '.join(cmap[ord(c)] for c in 'ABCDEFGHKLMNPSTUVXYZ')}]"
+    fea.append(f"    sub {g_nz} @DIGIT {g_az} {dash_g} {d3} {dot_g}' @DIGIT' lookup ToPiiNum @DIGIT' lookup ToPiiNum;")
+    fea.append(f"    sub {g_nz} @DIGIT {g_az} @DIGIT {dash_g} {d3} {dot_g}' @DIGIT' lookup ToPiiNum @DIGIT' lookup ToPiiNum;")
+    fea.append(f"    sub {g_nz} @DIGIT {g_az} {dash_g} {d4} @DIGIT' lookup ToPiiNum;")
+    fea.append("  } DetectPlate;")
+
+    # --- Phase 8: Vietnamese Full Names (40 Surnames + 1..3 Capitalized Syllables + Honorifics) ---
+    fea.append("  lookup DetectNameSurname {")
+    for sur in VN_SURNAMES:
+        tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
+        # Only trigger when followed by space + capitalized Vietnamese word (not .safe!)
+        fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_LOWER;")
+    fea.append("  } DetectNameSurname;")
+
+    # Honorific + Capitalized Name ("anh Minh", "chị Hoa", "ông Hùng")
+    fea.append("  lookup DetectNameHonorific {")
+    for hon in HONORIFIC_PREFIXES:
+        seq = gname_seq(cmap, hon)
+        fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append("  } DetectNameHonorific;")
+
+    # Propagate .pii_name across current syllable, then hop across space to next capitalized syllable (up to 4-syllable full names!)
+    fea.append("  lookup PropagateNameSyllable1 {")
+    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
+    fea.append("  } PropagateNameSyllable1;")
+    fea.append("  lookup HopNameWord2 {")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append("  } HopNameWord2;")
+    fea.append("  lookup PropagateNameSyllable2 {")
+    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
+    fea.append("  } PropagateNameSyllable2;")
+    fea.append("  lookup HopNameWord3 {")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append("  } HopNameWord3;")
+    fea.append("  lookup PropagateNameSyllable3 {")
+    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
+    fea.append("  } PropagateNameSyllable3;")
+    fea.append("  lookup HopNameWord4 {")
+    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+    fea.append("  } HopNameWord4;")
+    fea.append("  lookup PropagateNameSyllable4 {")
+    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
+    fea.append("  } PropagateNameSyllable4;")
+
+    # Pre-declare single-sub target lookups used by Spoof Vietnamese syllable swaps (needed before calt for spoof variant)
+    target_chars = sorted(set("".join(SPOOF_WORD_MAP.values())))
+    for ch in target_chars:
+        g_dst = cmap[ord(ch)]
+        fea.append(f"lookup To_{g_dst} {{ sub @VN_ALL_PII by {g_dst}; }} To_{g_dst};")
+    fea.append("")
+
+    # Helper builder for Mask and Spoof lookup bodies (reused in calt for standalone variants and ss01/ss02 for default)
+    def append_mask_lookup(lines, indent="  "):
+        lines.append(f"{indent}lookup ApplyMaskBlock {{")
+        lines.append(f"{indent}  sub @ALL_PII by {mask_g};")
+        lines.append(f"{indent}}} ApplyMaskBlock;")
+
+    def append_spoof_lookups(lines, indent="  "):
+        lines.append(f"{indent}lookup SpoofVNSyllables {{")
+        for src, dst in SPOOF_WORD_MAP.items():
+            if len(src) != len(dst):
+                continue
+            parts = []
+            for s_ch, d_ch in zip(src, dst):
+                s_g = cmap[ord(s_ch)] + ".pii_name"
+                d_g = cmap[ord(d_ch)]
+                parts.append(f"{s_g}' lookup To_{d_g}")
+            lines.append(f"{indent}  sub {' '.join(parts)};")
+        lines.append(f"{indent}}} SpoofVNSyllables;")
+
+        lines.append(f"{indent}lookup SpoofFallbackLetters {{")
+        for d in DIGITS:
+            dg = cmap[ord(d)]
+            sg = cmap[ord(DIGIT_SPOOF[d])]
+            lines.append(f"{indent}  sub {dg}.pii_num_hd by {dg};")
+            lines.append(f"{indent}  sub {dg}.pii_num by {sg};")
+        upper_rot = VN_UPPER[3:] + VN_UPPER[:3]
+        lower_rot = VN_LOWER[3:] + VN_LOWER[:3]
+        for a, b in zip(VN_UPPER, upper_rot):
+            lines.append(f"{indent}  sub {cmap[ord(a)]}.pii_name by {cmap[ord(b)]};")
+        for a, b in zip(VN_LOWER, lower_rot):
+            lines.append(f"{indent}  sub {cmap[ord(a)]}.pii_name by {cmap[ord(b)]};")
+        alpha_lo = "abcdefghijklmnopqrstuvwxyz"
+        alpha_hi = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        lines.append(f"{indent}  sub {at_g}.pii_email by {at_g};")
+        lines.append(f"{indent}  sub {dot_g}.pii_email by {dot_g};")
+        lines.append(f"{indent}  sub {dash_g}.pii_email by {dash_g};")
+        lines.append(f"{indent}  sub {cmap[ord('_')]}.pii_email by {cmap[ord('_')]};")
+        for i, ch in enumerate(alpha_lo):
+            lines.append(f"{indent}  sub {cmap[ord(ch)]}.pii_email by {cmap[ord(alpha_lo[(i + 5) % 26])]};")
+        for i, ch in enumerate(alpha_hi):
+            lines.append(f"{indent}  sub {cmap[ord(ch)]}.pii_email by {cmap[ord(alpha_hi[(i + 5) % 26])]};")
+        for d in DIGITS:
+            lines.append(f"{indent}  sub {cmap[ord(d)]}.pii_email by {cmap[ord(DIGIT_SPOOF[d])]};")
+        lines.append(f"{indent}}} SpoofFallbackLetters;")
+
+    # For standalone 'mask' / 'spoof' fonts, execute Mask / Spoof right inside default `calt`!
+    if variant == "mask":
+        append_mask_lookup(fea)
+    elif variant == "spoof":
+        append_spoof_lookups(fea)
+
+    fea.append("} calt;")
+    fea.append("")
+
+    # For default multi-mode font, expose ss01 (Mask) and ss02 (Spoof) as selectable CSS stylistic sets
+    if variant == "default":
+        fea.append("feature ss01 {")
+        append_mask_lookup(fea)
+        fea.append("} ss01;")
+        fea.append("")
+        fea.append("feature ss02 {")
+        append_spoof_lookups(fea)
+        fea.append("} ss02;")
+
+    # Move the To_* single-sub definitions BEFORE `feature calt {` so feaLib resolves them when referenced inside calt!
+    fea_text = "\n".join(fea) + "\n"
+    # Extract To_* lines and place them right before `feature calt {`
+    to_lines = [ln for ln in fea if ln.startswith("lookup To_")]
+    other_lines = [ln for ln in fea if not ln.startswith("lookup To_")]
+    calt_idx = other_lines.index("feature calt {")
+    ordered_lines = other_lines[:calt_idx] + to_lines + [""] + other_lines[calt_idx:]
+    fea_text = "\n".join(ordered_lines) + "\n"
+
+    out_fea.write_text(fea_text, encoding="utf-8")
+    print(f"Generated OpenType feature file: {out_fea} ({len(fea_text):,} chars)")
+
+    # 4. Compile .fea into OpenType GSUB table
+    addOpenTypeFeaturesFromString(font, fea_text)
+
+    # Save TTF
+    font.save(str(out_ttf))
+    ttf_size = out_ttf.stat().st_size
+
+    # Save WOFF2 (Brotli-compressed web font)
+    font.flavor = "woff2"
+    font.save(str(out_woff2))
+    woff2_size = out_woff2.stat().st_size
+
+    print(f"  TTF:   {out_ttf} ({ttf_size / 1024:.1f} KB)")
+    print(f"  WOFF2: {out_woff2} ({woff2_size / 1024:.1f} KB)")
+    return out_ttf, out_woff2
+
+
+if __name__ == "__main__":
+    variants = sys.argv[1:] or ["default", "mask", "spoof"]
+    for v in variants:
+        build_font(v)

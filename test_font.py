@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""
+Automated HarfBuzz Shaping Verification Suite for Lexrail Mono
+Runs real `hb-shape` across Original / Highlight (calt) / Mask (ss01) / Spoof (ss02)
+on LexrailMono.ttf AND default-calt (no --features) on LexrailMono-Mask.ttf and LexrailMono-Spoof.ttf.
+"""
+
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from fontTools.ttLib import TTFont
+
+DIST_DIR = Path(__file__).resolve().parent / "dist"
+FONT_PATH = DIST_DIR / "LexrailMono.ttf"
+MASK_FONT_PATH = DIST_DIR / "LexrailMono-Mask.ttf"
+SPOOF_FONT_PATH = DIST_DIR / "LexrailMono-Spoof.ttf"
+
+
+def build_reverse_cmap(font_path):
+    font = TTFont(str(font_path))
+    cmap = font.getBestCmap()
+    order = font.getGlyphOrder()
+    rev = {}
+    for cp, gname in cmap.items():
+        if gname not in rev:
+            rev[gname] = chr(cp)
+    return rev, order
+
+
+def shape_to_text(font_path, rev_cmap, glyph_order, text, features=None):
+    cmd = ["hb-shape", str(font_path)]
+    if features is not None:
+        cmd.append(f"--features={features}")
+    cmd.extend(["--no-positions", "--no-clusters", text])
+    out = subprocess.check_output(cmd, text=True).strip()
+    inner = out.strip("[]")
+    raw_glyphs = inner.split("|") if inner else []
+    glyphs = []
+    for g in raw_glyphs:
+        if g.startswith("gid") and g[3:].isdigit():
+            glyphs.append(glyph_order[int(g[3:])])
+        else:
+            glyphs.append(g)
+    rendered = []
+    tagged_count = 0
+    for g in glyphs:
+        if ".pii_" in g:
+            tagged_count += 1
+            base = g.split(".")[0]
+            rendered.append(rev_cmap.get(base, f"<{g}>"))
+        elif ".safe" in g:
+            base = g.split(".")[0]
+            rendered.append(rev_cmap.get(base, f"<{g}>"))
+        else:
+            rendered.append(rev_cmap.get(g, f"<{g}>"))
+    return "".join(rendered), glyphs, tagged_count
+
+
+TEST_CASES = [
+    (
+        "Bẫy Nguyễn Trãi (Người vs Đường vs Trường vs TP)",
+        "Gặp anh Nguyễn Trãi tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn và TP. Hồ Chí Minh.",
+        "Gặp anh ██████ ████ tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn và TP. Hồ Chí Minh.",
+        "Gặp anh Trương Khải tại đường Nguyễn Trãi, gần trường THPT Lê Quý Đôn và TP. Hồ Chí Minh.",
+    ),
+    (
+        "Họ tên 4 âm tiết + SĐT dấu chấm + Email",
+        "Chào anh Minh, em là Nguyễn Thị Thu Hà, SĐT 0987.654.321, email ha.ntt@congty.vn.",
+        "Chào anh ████, em là ██████ ███ ███ ██, SĐT ████.███.███, email ████████████████.",
+        "Chào anh Tuấn, em là Trương Thu Kim An, SĐT 0980.381.694, email mf.syy@htslyd.as.",
+    ),
+    (
+        "CCCD 12 số vs Bẫy Mã đơn 12 số",
+        "CCCD: 079094012839, Mã đơn: 079094012839, STK VCB 0011001234567.",
+        "CCCD: ████████████, Mã đơn: 079094012839, STK VCB █████████████.",
+        "CCCD: 079021749562, Mã đơn: 079094012839, STK VCB 0044774961830.",
+    ),
+    (
+        "SĐT +84, máy bàn (024), và thẻ Visa/Napas",
+        "Gọi +84 912-345-678 hoặc (024) 3856-1234. Thẻ 4111 1111 1111 1111 và 9704-2209-1234-5678.",
+        "Gọi +██ ███-███-███ hoặc (███) ████-████. Thẻ ████ ████ ████ ████ và ████-████-████-████.",
+        "Gọi +84 949-618-305 hoặc (024) 6583-4961. Thẻ 4111 4444 4444 4444 và 9704-9972-4961-8305.",
+    ),
+    (
+        "Biển số xe VN ô tô & xe máy",
+        "Đăng ký xe 29A-123.45, xe tải 51G-88888 và xe máy 29B1-234.56 cho Phạm Hoàng Gia Bảo.",
+        "Đăng ký xe 29A-███.██, xe tải 51G-█████ và xe máy 29B1-███.██ cho ████ █████ ███ ███.",
+        "Đăng ký xe 29A-496.18, xe tải 51G-55555 và xe máy 29B1-961.83 cho Đặng Huỳnh Hữu Hải.",
+    ),
+    (
+        "Bẫy từ đa nghĩa & cụm cố định (0 PII)",
+        "Minh Bạch tài chính là nguyên tắc Bình Thường của doanh nghiệp An Toàn tại Hà Nội.",
+        "Minh Bạch tài chính là nguyên tắc Bình Thường của doanh nghiệp An Toàn tại Hà Nội.",
+        "Minh Bạch tài chính là nguyên tắc Bình Thường của doanh nghiệp An Toàn tại Hà Nội.",
+    ),
+]
+
+
+def main():
+    rev, order = build_reverse_cmap(FONT_PATH)
+    rev_m, order_m = build_reverse_cmap(MASK_FONT_PATH)
+    rev_s, order_s = build_reverse_cmap(SPOOF_FONT_PATH)
+    passed = 0
+    failed = 0
+
+    print(f"=== HarfBuzz Shaping Tests: Lexrail Mono (3 variants) ===\n")
+    for title, text, exp_mask, exp_spoof in TEST_CASES:
+        orig, _, orig_tags = shape_to_text(FONT_PATH, rev, order, text, "-calt,-ss01,-ss02")
+        hl, _, hl_tags = shape_to_text(FONT_PATH, rev, order, text, "+calt,-ss01,-ss02")
+        masked, _, _ = shape_to_text(FONT_PATH, rev, order, text, "+calt,+ss01,-ss02")
+        spoofed, _, _ = shape_to_text(FONT_PATH, rev, order, text, "+calt,+ss02,-ss01")
+        # Verify standalone variants with ZERO --features flags (default calt!)
+        standalone_mask, _, _ = shape_to_text(MASK_FONT_PATH, rev_m, order_m, text, None)
+        standalone_spoof, _, _ = shape_to_text(SPOOF_FONT_PATH, rev_s, order_s, text, None)
+
+        ok_orig = orig == text and orig_tags == 0
+        ok_mask = masked == exp_mask and standalone_mask == exp_mask
+        ok_spoof = spoofed == exp_spoof and standalone_spoof == exp_spoof
+        ok = ok_orig and ok_mask and ok_spoof
+
+        status = "PASS" if ok else "FAIL"
+        print(f"[{status}] {title} (calt tagged glyphs: {hl_tags})")
+        print(f"  ORIG : {orig}")
+        print(f"  MASK : {standalone_mask}")
+        if not ok_mask:
+            print(f"  EXP M: {exp_mask}")
+        print(f"  SPOOF: {standalone_spoof}")
+        if not ok_spoof:
+            print(f"  EXP S: {exp_spoof}")
+        print()
+
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+
+    batch = "\n".join(tc[1] for tc in TEST_CASES) + "\n"
+    t0 = time.perf_counter()
+    for _ in range(20):
+        subprocess.run(
+            ["hb-shape", str(SPOOF_FONT_PATH), "--no-positions"],
+            input=batch, text=True, stdout=subprocess.DEVNULL, check=True
+        )
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    print(f"Summary: {passed}/{passed + failed} passed (all 3 variants) | 20 batches (120 lines incl. CLI startup): {elapsed_ms:.1f} ms")
+    sys.exit(0 if failed == 0 else 1)
+
+
+if __name__ == "__main__":
+    main()
