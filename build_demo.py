@@ -435,6 +435,8 @@ TEMPLATE = r"""<!DOCTYPE html>
 
     const CHIPS = [
       { label: "+ Họ tên & Ý", text: "Khách hàng Trần\u00A0Quang\u00A0Huy và Nguyễn\u00A0Thị\u00A0Như\u00A0Ý." },
+      { label: "+ HOA / Không dấu / Họ hiếm", text: "NGUYỄN\u00A0MINH\u00A0ĐỨC | Nguyen\u00A0Minh\u00A0Duc | Tôn\u00A0Thất\u00A0Tùng | Trần\u00A0Hải\u00A0Phòng." },
+      { label: "+ CCCD khoảng trắng & Chủ CH", text: "CCCD: 079\u00A0094\u00A0012\u00A0839 | Chủ\u00A0cửa\u00A0hàng\u00A0Lê\u00A0Thị\u00A0Hoa (tại cửa\u00A0hàng\u00A0Lê\u00A0Thị\u00A0Hoa)." },
       { label: "+ SĐT & Đơn hàng", text: "Đơn hàng: 0987.654.321 | +84 912-345-678." },
       { label: "+ CCCD vs Hóa đơn số", text: "CCCD 079094012839 | Hóa\u00A0đơn\u00A0số\u00A0079094012839." },
       { label: "+ STK & Thẻ", text: "STK\u00A0VCB\u00A00011001234567 | Thẻ 4532 8190 4421 7638." },

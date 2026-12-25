@@ -179,6 +179,66 @@ TEST_CASES = [
         "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ ████-███-███.",
         "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ 0919-618-305.",
     ),
+    (
+        "Hồi quy #14: Tên viết hoa toàn bộ (ALL CAPS) vs ĐƯỜNG / TP. / stopwords",
+        "NGUYỄN MINH ĐỨC TẠI HÀ NỘI SĐT 0987.654.321, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+        "██████ ████ ███ TẠI HÀ NỘI SĐT ████.███.███, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+        "TRƯƠNG TUẤN BẢO TẠI HÀ NỘI SĐT 0980.381.694, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+    ),
+    (
+        "Hồi quy #15: Tên không dấu (ASCII) vs tiếng Anh / địa danh không dấu",
+        "Nguyen Minh Duc, Le Thi Hoa, Ton That Tung vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+        "██████ ████ ███, ██ ███ ███, ███ ████ ████ vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+        "Truong Tuấn Bao, Vu Thu Chi, Bui Khai Phat vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+    ),
+    (
+        "Hồi quy #16: Họ mở rộng ngoài top 40 (Tôn Thất Tùng, Hà Anh Tuấn, Mạc Văn Khoa vs Hà Giang)",
+        "Bệnh nhân Tôn Thất Tùng, Hà Anh Tuấn và Mạc Văn Khoa quê Hà Giang.",
+        "Bệnh nhân ███ ████ ████, ██ ███ ████ và ███ ███ ████ quê Hà Giang.",
+        "Bệnh nhân Bùi Khải Phát, An Hân Dũng và Cao Đức Khôi quê Hà Giang.",
+    ),
+    (
+        "Hồi quy #17: Tên trùng tỉnh/thành phố (Trần Hải Phòng, Nguyễn Thị Hải Phòng vs tại Hải Phòng)",
+        "Trần Hải Phòng và Nguyễn Thị Hải Phòng sống tại Hải Phòng (đường Trần Hải Phòng).",
+        "████ ███ █████ và ██████ ███ ███ █████ sống tại Hải Phòng (đường Trần Hải Phòng).",
+        "Phạm Huy Thành và Trương Thu Huy Thành sống tại Hải Phòng (đường Trần Hải Phòng).",
+    ),
+    (
+        "Hồi quy #18: Số CCCD có khoảng trắng / dấu gạch (3-3-3-3, 3-3-6, 4-4-4) vs Mã đơn",
+        "CCCD: 079 094 012 839 | 079-094-012-839 | 0790 9401 2839 | 079 094 012839 | Mã đơn: 079 094 012 839.",
+        "CCCD: ███ ███ ███ ███ | ███-███-███-███ | ████ ████ ████ | ███ ███ ██████ | Mã đơn: 079 094 012 839.",
+        "CCCD: 079 021 749 562 | 079-021-749-562 | 0790 2174 9562 | 079 021 749562 | Mã đơn: 079 094 012 839.",
+    ),
+    (
+        "Hồi quy #19: Chức danh + tổ chức (Chủ cửa hàng Lê Thị Hoa, Giám đốc công ty...) vs tên cơ sở",
+        "Chủ cửa hàng Lê Thị Hoa, CHỦ CỬA HÀNG LÊ THỊ HOA, Giám đốc công ty Nguyễn Văn An tại cửa hàng Lê Thị Hoa.",
+        "Chủ cửa hàng ██ ███ ███, CHỦ CỬA HÀNG ██ ███ ███, Giám đốc công ty ██████ ███ ██ tại cửa hàng Lê Thị Hoa.",
+        "Chủ cửa hàng Vũ Thu Chi, CHỦ CỬA HÀNG VŨ THU CHI, Giám đốc công ty Trương Đức My tại cửa hàng Lê Thị Hoa.",
+    ),
+    (
+        "Hồi quy #20: Ranh giới trái danh xưng (CÔNG TY TNHH ABC, THÔNG BÁO, ĐỒNG Ý, nhanh Minh vs ÔNG TÙNG)",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG TÙNG.",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG ████.",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG PHÁT.",
+    ),
+    (
+        "Hồi quy #21: Họ Dương/Trương/Quản không dấu (Title & ALL CAPS) vs duong / Truong THPT",
+        "Duong Van Tu, DUONG VAN TU, Truong Van An, Quan Van Minh vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+        "█████ ███ ██, █████ ███ ██, ██████ ███ ██, ████ ███ ████ vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+        "Luong Duc Ly, LUONG DUC LY, Nghiem Duc My, Doan Duc Tuấn vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+    ),
+    (
+        "Hồi quy #22: Không che nhầm menu/tiêu đề UI (Quản Lý, Tiêu Chuẩn, Phí Dịch Vụ, Dang Nhap, ĐÀO TẠO) vs họ hiếm",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ Nguyễn Văn An vs Quản Trọng Nghĩa, Đàm Vĩnh Hưng, Dang Van Lam.",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ ██████ ███ ██ vs ████ █████ █████, ███ ████ ████, ████ ███ ███.",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ Trương Đức My vs Đoàn Trung Thắng, Lâm Tuấn Dũng, Doan Duc Luu.",
+    ),
+    (
+        "Hồi quy #23: Họ dân tộc thiểu số (Giàng A Páo, GIÀNG A PÁO, Lò Văn Sơn, Sùng A Phủ vs Lò Nướng, Lò Vi Sóng, Do A Test)",
+        "Giàng A Páo, GIÀNG A PÁO, Lò Văn Sơn và Sùng A Phủ (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+        "█████ █ ███, █████ █ ███, ██ ███ ███ và ████ █ ███ (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+        "Dương D Sơn, DƯƠNG D SƠN, Vũ Đức Văn và Đặng D Hải (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+    ),
 ]
 
 
