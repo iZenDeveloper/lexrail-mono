@@ -239,6 +239,18 @@ TEST_CASES = [
         "█████ █ ███, █████ █ ███, ██ ███ ███ và ████ █ ███ (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
         "Dương D Sơn, DƯƠNG D SƠN, Vũ Đức Văn và Đặng D Hải (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
     ),
+    (
+        "Hồi quy #24: Chặn che nhầm QUAN TRỌNG/Lương Cơ Bản/Tiêu Chí/Thái Lan/Tong Cong vs TÔ THANH HOA/Do Hai Phong/Thái Lan Anh",
+        "QUAN TRỌNG: Lương Cơ Bản, Tiêu Chí, Thái Lan, Tong Cong, Phạm Vi, Khong Hop Le vs TÔ THANH HOA, Do Hai Phong, Thái Lan Anh.",
+        "QUAN TRỌNG: Lương Cơ Bản, Tiêu Chí, Thái Lan, Tong Cong, Phạm Vi, Khong Hop Le vs ██ █████ ███, ██ ███ █████, ████ ███ ███.",
+        "QUAN TRỌNG: Lương Cơ Bản, Tiêu Chí, Thái Lan, Tong Cong, Phạm Vi, Khong Hop Le vs VŨ KHÁNH CHI, Ho Huy Quang, Quốc Hoa Hân.",
+    ),
+    (
+        "Hồi quy #25: Tên viết thường 3-4 âm tiết (nguyễn minh đức, trần thị thu hà, phạm hoàng gia bảo vs đường nguyễn văn linh, vương quốc anh)",
+        "gặp nguyễn minh đức, trần thị thu hà và phạm hoàng gia bảo tại đường nguyễn văn linh (vương quốc anh).",
+        "gặp ██████ ████ ███, ████ ███ ███ ██ và ████ █████ ███ ███ tại đường nguyễn văn linh (vương quốc anh).",
+        "gặp qjxáíq plqk cựf, wuẫq wkỏ wkx kã và skắp krãqj jld eăr tại đường nguyễn văn linh (vương quốc anh).",
+    ),
 ]
 
 
