@@ -8,9 +8,11 @@ Verifies:
   4. Fuzzy structural bbox/contour attack recovers 0.0%.
   5. All 3 hardened modes (Plain `ccmp`, Mask `calt`, Spoof `calt`) produce non-blank
      HarfBuzz renders (`hb-shape` expands into fragment pairs cleanly).
+  6. No fragment edge crosses an empty counter or hole (such an edge renders as a hairline).
 """
 
 import hashlib
+import math
 import subprocess
 import sys
 import tempfile
@@ -19,7 +21,7 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from split_stroke import harden_font_split_stroke
+from split_stroke import extract_contours_as_polygons, harden_font_split_stroke
 
 BASE_FONT = Path("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf")
 DIST = Path(__file__).resolve().parent.parent / "dist"
@@ -34,6 +36,49 @@ def glyf_hash(font: TTFont, gname: str) -> str:
     if not coords:
         return "EMPTY"
     return hashlib.sha256(repr((list(coords), list(ends), list(flags))).encode()).hexdigest()[:16]
+
+
+def stray_edges(src: TTFont, hard: TTFont, tol: float = 0.0):
+    """Characters whose fragments have an edge midpoint outside the source letter (hairline bridges)."""
+    tol = tol or 0.012 * src["head"].unitsPerEm
+    lig = {}
+    for lk in hard["GSUB"].table.LookupList.Lookup:
+        if lk.LookupType == 2:
+            for st in lk.SubTable:
+                lig.update(st.mapping)
+    # hardened cmap is permuted but keeps glyph IDs, so match letters by GID
+    order_src = src.getGlyphOrder()
+    bad = []
+    for g, frags in lig.items():
+        name = order_src[hard.getGlyphID(g)]
+        polys = extract_contours_as_polygons(src, name)
+        edges = [(p[i], p[(i + 1) % len(p)]) for p in polys for i in range(len(p))]
+
+        def outside(x, y):
+            wind = 0
+            for (x0, y0), (x1, y1) in edges:
+                if (y0 <= y) != (y1 <= y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                    wind += 1 if y1 > y0 else -1
+            if wind:
+                return False
+            for (x0, y0), (x1, y1) in edges:
+                dx, dy = x1 - x0, y1 - y0
+                d2 = dx * dx + dy * dy
+                k = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / d2)) if d2 else 0.0
+                if math.hypot(x - x0 - k * dx, y - y0 - k * dy) <= tol:
+                    return False
+            return True
+
+        for fr in frags:
+            for poly in extract_contours_as_polygons(hard, fr):
+                n = len(poly)
+                if any(
+                    outside((poly[i][0] + poly[(i + 1) % n][0]) / 2, (poly[i][1] + poly[(i + 1) % n][1]) / 2)
+                    for i in range(n)
+                ):
+                    bad.append(name)
+                    break
+    return sorted(set(bad))
 
 
 def main():
@@ -69,6 +114,9 @@ def main():
                 1 for g in f.getGlyphOrder() if glyf_hash(f, g) in ref_hashes
             )
             assert any_hash_hit == 0, f"{label}: {any_hash_hit} glyphs matched reference glyf hash!"
+
+            stray = stray_edges(TTFont(str(src)), f)
+            assert not stray, f"{label}: hairline edges in {len(stray)} glyphs, e.g. {stray[:8]}"
 
             # 4. Verify HarfBuzz shapes encoded text into non-empty fragment stream (len > len(text))
             cipher = enc(sample)

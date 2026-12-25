@@ -5,8 +5,8 @@ Lexrail Mono — Level 2 Font Hardening: Zero-Complete-Glyph Split-Stroke
 Builds a hardened WOFF2/TTF where:
   1. Every glyph mapped in `cmap` is wiped to an EMPTY (0-contour) control glyph.
   2. Every renderable glyph is geometrically sliced along a per-glyph random diagonal line
-     (Sutherland-Hodgman half-plane clipping under TrueType Non-Zero Winding Rule, preserving
-     all inner holes like 0, 8, 9, g, Đ, ễ, ộ) into two disjoint fragments:
+     (boolean half-plane intersection under TrueType Non-Zero Winding Rule, preserving
+     all inner holes like 0, 8, 9, g, Đ, ễ, ộ) into two fragments that overlap at the seam:
        - `f1`: advanceWidth = 0, lsb = f1.xMin
        - `f2`: advanceWidth = original advance, lsb = f2.xMin
      plus De Casteljau midpoint subdivision, ±1 UPEM micro-jitter, and contour rotation.
@@ -29,6 +29,7 @@ import secrets
 from io import BytesIO
 from pathlib import Path
 
+import pathops
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import otTables
 from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
@@ -99,31 +100,35 @@ def extract_contours_as_polygons(font: TTFont, gname: str, steps: int = 5):
     return polys
 
 
-def clip_polygon_halfplane(poly, a: float, b: float, c: float):
-    """Sutherland-Hodgman clip of polygon to half-plane a*x + b*y + c >= 0."""
-    if not poly:
-        return []
-    out = []
-    n = len(poly)
-    for i in range(n):
-        p1 = poly[i]
-        p2 = poly[(i + 1) % n]
-        d1 = a * p1[0] + b * p1[1] + c
-        d2 = a * p2[0] + b * p2[1] + c
-        in1 = d1 >= 0
-        in2 = d2 >= 0
-        if in1 and in2:
-            out.append(p2)
-        elif in1 and not in2:
-            denom = d1 - d2
-            t = d1 / denom if denom != 0 else 0.0
-            out.append((p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])))
-        elif not in1 and in2:
-            denom = d1 - d2
-            t = d1 / denom if denom != 0 else 0.0
-            out.append((p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])))
-            out.append(p2)
-    return out
+def clip_polygons_halfplane(polys, a: float, b: float, c: float):
+    """Intersect a whole glyph (all contours, non-zero winding) with the half-plane a*x + b*y + c >= 0.
+
+    This is a true boolean operation on the glyph as one shape. Clipping contour by contour
+    (Sutherland-Hodgman) leaves zero-width bridges along the cut wherever the line crosses an open
+    counter (N, g, u, y, n) or a hole (o, 0, 8). The +-1 UPEM jitter then opens those bridges
+    into hairlines that show at display sizes.
+    """
+    shape = pathops.Path()
+    pen = shape.getPen()
+    for poly in polys:
+        pen.moveTo(poly[0])
+        for p in poly[1:]:
+            pen.lineTo(p)
+        pen.closePath()
+
+    # Half-plane as a quad far larger than any glyph: (a, b) is the unit normal, (-b, a) runs along the cut
+    far = 8192.0
+    ox, oy = -a * c, -b * c
+    half = pathops.Path()
+    pen = half.getPen()
+    pen.moveTo((ox - b * far, oy + a * far))
+    pen.lineTo((ox + b * far, oy - a * far))
+    pen.lineTo((ox + b * far + a * far, oy - a * far + b * far))
+    pen.lineTo((ox - b * far + a * far, oy + a * far + b * far))
+    pen.closePath()
+
+    out = pathops.op(shape, half, pathops.PathOp.INTERSECTION, fix_winding=True, clockwise=True)
+    return [[pt for _, pts in contour.segments for pt in pts] for contour in out.contours]
 
 
 def polys_to_ttglyph(polys, rng):
@@ -269,6 +274,11 @@ def harden_font_split_stroke(
             continue
 
         all_pts = [p for poly in polys for p in poly]
+        if min(p[0] for p in all_pts) == 0 and max(p[0] for p in all_pts) == adv:
+            # Mask blocks fill the cell exactly: widen them a little so the jitter never opens a seam
+            # between two neighbouring blocks
+            bleed = adv * 0.015
+            polys = [[(x - bleed if x == 0 else x + bleed if x == adv else x, y) for x, y in p] for p in polys]
         cx = sum(p[0] for p in all_pts) / len(all_pts)
         cy = sum(p[1] for p in all_pts) / len(all_pts)
         angle = rng.uniform(0.35, 2.75)
@@ -277,10 +287,8 @@ def harden_font_split_stroke(
         c = -(a * cx + b * cy)
         seam_overlap = 8.0
 
-        polys_a = [clip_polygon_halfplane(p, a, b, c + seam_overlap) for p in polys]
-        polys_b = [clip_polygon_halfplane(p, -a, -b, -c + seam_overlap) for p in polys]
-        polys_a = [p for p in polys_a if len(p) >= 3]
-        polys_b = [p for p in polys_b if len(p) >= 3]
+        polys_a = [p for p in clip_polygons_halfplane(polys, a, b, c + seam_overlap) if len(p) >= 3]
+        polys_b = [p for p in clip_polygons_halfplane(polys, -a, -b, -c + seam_overlap) if len(p) >= 3]
 
         f1_name = f"{gname}.f1"
         f2_name = f"{gname}.f2"
