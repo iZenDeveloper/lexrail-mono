@@ -215,6 +215,30 @@ TEST_CASES = [
         "Chủ cửa hàng ██ ███ ███, CHỦ CỬA HÀNG ██ ███ ███, Giám đốc công ty ██████ ███ ██ tại cửa hàng Lê Thị Hoa.",
         "Chủ cửa hàng Vũ Thu Chi, CHỦ CỬA HÀNG VŨ THU CHI, Giám đốc công ty Trương Đức My tại cửa hàng Lê Thị Hoa.",
     ),
+    (
+        "Hồi quy #20: Ranh giới trái danh xưng (CÔNG TY TNHH ABC, THÔNG BÁO, ĐỒNG Ý, nhanh Minh vs ÔNG TÙNG)",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG TÙNG.",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG ████.",
+        "CÔNG TY TNHH ABC, THÔNG BÁO ĐỒNG Ý, chạy nhanh Minh, gặp ÔNG PHÁT.",
+    ),
+    (
+        "Hồi quy #21: Họ Dương/Trương/Quản không dấu (Title & ALL CAPS) vs duong / Truong THPT",
+        "Duong Van Tu, DUONG VAN TU, Truong Van An, Quan Van Minh vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+        "█████ ███ ██, █████ ███ ██, ██████ ███ ██, ████ ███ ████ vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+        "Luong Duc Ly, LUONG DUC LY, Nghiem Duc My, Doan Duc Tuấn vs duong Nguyen Trai, Truong THPT Le Quy Don.",
+    ),
+    (
+        "Hồi quy #22: Không che nhầm menu/tiêu đề UI (Quản Lý, Tiêu Chuẩn, Phí Dịch Vụ, Dang Nhap, ĐÀO TẠO) vs họ hiếm",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ Nguyễn Văn An vs Quản Trọng Nghĩa, Đàm Vĩnh Hưng, Dang Van Lam.",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ ██████ ███ ██ vs ████ █████ █████, ███ ████ ████, ████ ███ ███.",
+        "Quản Lý Nhân Sự, Tiêu Chuẩn, Biện Pháp, Phí Dịch Vụ, Trình Duyệt, Dang Nhap, ĐÀO TẠO NHÂN VIÊN, Hồ Sơ Trương Đức My vs Đoàn Trung Thắng, Lâm Tuấn Dũng, Doan Duc Luu.",
+    ),
+    (
+        "Hồi quy #23: Họ dân tộc thiểu số (Giàng A Páo, GIÀNG A PÁO, Lò Văn Sơn, Sùng A Phủ vs Lò Nướng, Lò Vi Sóng, Do A Test)",
+        "Giàng A Páo, GIÀNG A PÁO, Lò Văn Sơn và Sùng A Phủ (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+        "█████ █ ███, █████ █ ███, ██ ███ ███ và ████ █ ███ (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+        "Dương D Sơn, DƯƠNG D SƠN, Vũ Đức Văn và Đặng D Hải (không che Lò Nướng, Lò Vi Sóng, Vàng Bạc, Do A Test).",
+    ),
 ]
 
 
