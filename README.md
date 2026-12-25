@@ -2,7 +2,7 @@
 
 **Zero-JS OpenType GSUB privacy font suite for Vietnamese PII — 5 typeface families, 69 variants across Regular / Medium / SemiBold / Bold / Italic (`Lexrail Sans`, `Lexrail Viet`, `Lexrail Serif`, `Lexrail Code`, `Lexrail Mono`).**
 
-Lexrail biên dịch trực tiếp logic phát hiện thông tin cá nhân nhạy cảm tiếng Việt (họ tên có dấu / không dấu / viết hoa toàn bộ / họ dân tộc thiểu số, số điện thoại, CCCD liền mạch hoặc có khoảng trắng, tài khoản ngân hàng, thẻ thanh toán, email, biển số xe) vào bảng **OpenType GSUB** của chính tệp font (`47–69 KB` WOFF2). Không cần JavaScript, không gọi API, chạy ngay trong bộ dựng chữ (HarfBuzz / CoreText / DirectWrite) của trình duyệt và hệ điều hành.
+Lexrail biên dịch trực tiếp logic phát hiện thông tin cá nhân nhạy cảm tiếng Việt (họ tên có dấu / không dấu / viết hoa toàn bộ / viết thường 3–4 âm tiết / họ dân tộc thiểu số, số điện thoại, CCCD liền mạch hoặc có khoảng trắng, tài khoản ngân hàng, thẻ thanh toán, email, biển số xe) vào bảng **OpenType GSUB** của chính tệp font (`53–75 KB` WOFF2). Không cần JavaScript, không gọi API, chạy ngay trong bộ dựng chữ (HarfBuzz / CoreText / DirectWrite) của trình duyệt và hệ điều hành.
 
 ---
 
@@ -12,11 +12,11 @@ Tất cả **69 biến thể** (5 họ chữ × đầy đủ trọng số & ki�
 
 | Họ chữ | Nguồn gốc (SIL OFL 1.1) | Phong cách & Ứng dụng | Trọng số / Kiểu nét | Số biến thể | Cỡ tệp (`.woff2` / `.ttf`) |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| **`Lexrail Sans`** | Inter v4 | Neo-Grotesque UI — web app, dashboard, SaaS, CRM | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 47–61 KB / 513–607 KB |
-| **`Lexrail Viet`** | Be Vietnam Pro | Vietnamese Geometric Sans — trang tin, tài liệu hành chính | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 57–65 KB / 567–645 KB |
-| **`Lexrail Serif`** | Lora | Editorial & Legal Serif — báo chí, hợp đồng, văn bản pháp lý | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 60–69 KB / 567–646 KB |
-| **`Lexrail Code`** | JetBrains Mono | Developer Monospace — IDE, log viewer, code editor hiện đại | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 50–58 KB / 520–597 KB |
-| **`Lexrail Mono`** | Liberation Mono | Classic Monospace — terminal, hệ thống tối giản, cột cố định | Regular (400), Bold (700), Italic | **9** | 53–61 KB / 526–601 KB |
+| **`Lexrail Sans`** | Inter v4 | Neo-Grotesque UI — web app, dashboard, SaaS, CRM | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 53–67 KB / 575–669 KB |
+| **`Lexrail Viet`** | Be Vietnam Pro | Vietnamese Geometric Sans — trang tin, tài liệu hành chính | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 63–71 KB / 628–706 KB |
+| **`Lexrail Serif`** | Lora | Editorial & Legal Serif — báo chí, hợp đồng, văn bản pháp lý | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 66–75 KB / 629–707 KB |
+| **`Lexrail Code`** | JetBrains Mono | Developer Monospace — IDE, log viewer, code editor hiện đại | Regular (400), Medium (500), SemiBold (600), Bold (700), Italic | **15** | 56–64 KB / 581–658 KB |
+| **`Lexrail Mono`** | Liberation Mono | Classic Monospace — terminal, hệ thống tối giản, cột cố định | Regular (400), Bold (700), Italic | **9** | 59–67 KB / 587–662 KB |
 
 ### Quy ước đặt tên tệp trong `dist/`
 
@@ -32,9 +32,9 @@ Với mỗi tiền tố `<Prefix>` (`LexrailSans`, `LexrailViet`, `LexrailSerif`
 
 ## Khả năng phát hiện & chống nhận diện nhầm (Tiếng Việt)
 
-Cả 5 họ chữ & tất cả trọng số dùng chung bộ máy quy tắc OpenType GSUB đồng nhất (đạt **690/690** ca kiểm thử HarfBuzz + metadata trên 69 biến thể và **100,000%**, `0` ca rò rỉ trên bộ quét tổ hợp họ tên tiếng Việt):
+Cả 5 họ chữ & tất cả trọng số dùng chung bộ máy quy tắc OpenType GSUB đồng nhất (đạt **736/736** ca kiểm thử HarfBuzz + metadata trên 69 biến thể và **100,000%**, `0` ca rò rỉ trên bộ quét tổ hợp họ tên tiếng Việt):
 
-- **Họ tên tiếng Việt (có dấu, không dấu, viết hoa toàn bộ & họ dân tộc thiểu số)**: **97 họ Việt Nam** theo kiến trúc 2 tầng — **67 họ Tầng 1** (top 40 + họ mở rộng rõ nghĩa + `Giàng`, `Sùng`, `Thào`) và **30 họ Tầng 2 có khóa ngữ cảnh** (`Quản`, `Tiêu`, `Biện`, `Phí`, `Trình`, `Đàm`, `Hứa`, `Nông`, `Tô`, `Lò`, `Vàng`, `Lầu`, `Mùa`, `Hạng`, `Vừ`... chỉ kích hoạt khi đi kèm tên đệm Việt Nam hoặc tên đệm H'Mông `A` như `Giàng A Páo`, `Lò Văn Sơn`, `Sùng A Phủ`, `Quản Trọng Nghĩa`, `Đàm Vĩnh Hưng`) + **viết hoa toàn bộ** (`NGUYỄN MINH ĐỨC`, `TÔN THẤT TÙNG`, `GIÀNG A PÁO`) + **tên không dấu** (`Nguyen Minh Duc`, `Duong Van Tu`, `Truong Van An`, `Quan Van Minh`, `Le Thi Hoa`, `Ton That Tung` — không che nhầm tiếng Anh như `Do Not Disturb`, `Do A Test`, `Mac OS` hay UI không dấu như `Dang Nhap`, `Dinh Dang`, `Luu Tru`) + đại từ xưng hô có ranh giới trái nghiêm ngặt (`anh`, `chị`, `ông`, `bà`, `em`, `chú`, `cô`, `bác`, `BS.`, `TS.` — không khớp nhầm hậu tố trong `CÔNG TY TNHH ABC`, `THÔNG BÁO`, `ĐỒNG Ý`, `nhanh Minh`).
+- **Họ tên tiếng Việt (có dấu, không dấu, viết hoa toàn bộ, viết thường & họ dân tộc thiểu số)**: **97 họ Việt Nam** theo kiến trúc 2 tầng — **67 họ Tầng 1** (top 40 + họ mở rộng rõ nghĩa + `Giàng`, `Sùng`, `Thào`) và **30 họ Tầng 2 có khóa ngữ cảnh** (`Quản`, `Tiêu`, `Biện`, `Phí`, `Trình`, `Đàm`, `Hứa`, `Nông`, `Tô`, `Lò`, `Vàng`, `Lầu`, `Mùa`, `Hạng`, `Vừ`... chỉ kích hoạt khi đi kèm tên đệm Việt Nam hoặc tên đệm H'Mông `A` như `Giàng A Páo`, `Lò Văn Sơn`, `TÔ THANH HOA`, `Quản Trọng Nghĩa`, `Đàm Vĩnh Hưng`) + **viết hoa toàn bộ** (`NGUYỄN MINH ĐỨC`, `TÔN THẤT TÙNG`, `GIÀNG A PÁO`) + **tên viết thường 3–4 âm tiết** (`nguyễn minh đức`, `trần thị thu hà`, `phạm hoàng gia bảo` — tự dừng trước hư từ `tại`/`và`/`đang` và không che nhầm địa chỉ viết thường như `đường nguyễn văn linh`, `vương quốc anh`) + **tên không dấu** (`Nguyen Minh Duc`, `Duong Van Tu`, `Truong Van An`, `Quan Van Minh`, `Do Hai Phong`, `Le Thi Hoa`, `Ton That Tung` — không che nhầm tiếng Anh hay cụm UI không dấu) + đại từ xưng hô có ranh giới trái nghiêm ngặt (`CÔNG TY TNHH ABC`, `THÔNG BÁO`, `ĐỒNG Ý` không bị khớp nhầm).
 - **Số điện thoại Việt Nam**: 36 đầu số di động (`03x`, `05x`, `07x`, `08x`, `09x`), quốc tế `+84`, máy bàn `(024)` / `(028)` với định dạng `.`, `-`, khoảng trắng hoặc liền mạch (kể cả sau `"Đơn hàng: 0987.654.321"` hay `"Hủy đơn 0987.654.321"`).
 - **CCCD 12 chữ số (liền mạch & phân nhóm)**: hỗ trợ cả `079094012839` lẫn các định dạng có khoảng trắng/gạch/chấm (`079 094 012 839`, `079-094-012-839`, `0790 9401 2839`, `079 094 012839`, `079094 012839`), đồng thời vẫn loại trừ đúng `Mã đơn: 079 094 012 839`.
 - **Số tài khoản ngân hàng**: 8+ chữ số sau `STK`, `TK`, `VCB`, `MB`, `BIDV`, `ACB`, `TPBank`, `VPBank`, `Techcombank`, `VietinBank`, `Vietcombank`, `Sacombank`, `Agribank`.
@@ -42,8 +42,8 @@ Cả 5 họ chữ & tất cả trọng số dùng chung bộ máy quy tắc Open
 - **Email**: lan truyền hai chiều quanh `@` (`sub` + reverse chaining `rsub`), tự giữ nguyên dấu chấm kết câu; chế độ Spoof bảo toàn đuôi `.vn`/`.com`/`.com.vn` và hoán vị nguyên âm/phụ âm riêng biệt.
 - **Biển số xe VN**: ô tô (`29A-123.45`, `51G-88888`) và xe máy (`29B1-234.56`).
 - **Ức chế ngữ cảnh âm tính, cụm UI/Menu & mở khóa theo vai trò (Negative Context Inhibition + UI Guards + Role Exemptions)**: dùng lớp glyph `.safe` / `.safe_num` và dấu cách ngữ cảnh để:
-  - **Không** che nhầm tiêu đề hợp đồng, menu UI, địa danh & cơ quan: `CÔNG TY TNHH ABC`, `THÔNG BÁO`, `ĐỒNG Ý`, `Quản Lý`, `Tiêu Chuẩn`, `Biện Pháp`, `Phí Dịch Vụ`, `Trình Duyệt`, `Dang Nhap`, `ĐÀO TẠO NHÂN VIÊN`, `Hồ Sơ`, `Lưu Trữ`, `Lý Do`, `Lò Nướng`, `Lò Vi Sóng`, `đường Nguyễn Trãi`, `duong Nguyen Trai`, `Truong THPT Le Quy Don`, `ngân hàng Quân Đội`, `công ty Hoàng Long`, `TP. Hồ Chí Minh`, `tại Hải Phòng`, `Hà Nội`, `Minh Bạch`...
-  - **Vẫn nhận đúng tên người** ngay sau cụm UI (`Hồ Sơ Nguyễn Văn An`, `Quản Lý Lê Thị Hoa`), sau chức danh/vai trò + tổ chức (`Chủ cửa hàng Lê Thị Hoa`, `CHỦ CỬA HÀNG LÊ THỊ HOA`, `Giám đốc công ty Nguyễn Văn An`), khi tên trùng địa danh nhưng đứng sau họ/tên đệm (`Trần Hải Phòng`, `Nguyễn Thị Hải Phòng`, `Nguyễn Việt Nam`, `Nguyễn Thị Hoàng Mai`), và các cụm ngoại lệ (`Khách hàng Trần Quang Huy`, `Thị trường Nguyễn Văn An`, `Lưu Hà Trường Giang`, `Nguyễn Thị Như Ý`).
+  - **Không** che nhầm tiêu đề hợp đồng, menu UI, địa danh & cơ quan: `QUAN TRỌNG`, `CÔNG TY TNHH ABC`, `Lương Cơ Bản`, `Tiêu Chí`, `Thái Lan`, `Tong Cong`, `Phạm Vi`, `Nghiêm Cấm`, `Khong Hop Le`, `Quản Lý Hồ Sơ`, `Tiêu Chuẩn`, `Biện Pháp`, `Phí Dịch Vụ`, `Trình Duyệt`, `Dang Nhap`, `ĐÀO TẠO NHÂN VIÊN`, `Lưu Trữ`, `Lý Do`, `Lò Nướng`, `Lò Vi Sóng`, `đường Nguyễn Trãi`, `đường nguyễn văn linh`, `duong Nguyen Trai`, `Truong THPT Le Quy Don`, `ngân hàng Quân Đội`, `công ty Hoàng Long`, `TP. Hồ Chí Minh`, `tại Hải Phòng`, `Hà Nội`, `Minh Bạch`...
+  - **Vẫn nhận đúng tên người** ngay sau cụm UI (`Hồ Sơ Nguyễn Văn An`, `Quản Lý Lê Thị Hoa`), sau chức danh/vai trò + tổ chức (`Chủ cửa hàng Lê Thị Hoa`, `CHỦ CỬA HÀNG LÊ THỊ HOA`, `Giám đốc công ty Nguyễn Văn An`), khi tên trùng địa danh nhưng đứng sau họ/tên đệm (`Trần Hải Phòng`, `Do Hai Phong`, `TÔ THANH HOA`, `Thái Lan Anh`, `Nguyễn Việt Nam`, `Nguyễn Thị Hoàng Mai`), và các cụm ngoại lệ (`Khách hàng Trần Quang Huy`, `Thị trường Nguyễn Văn An`, `Lưu Hà Trường Giang`, `Nguyễn Thị Như Ý`).
   - **Không** che nhầm số tham chiếu: `Mã đơn: 079094012839`, `Mã đơn: 079 094 012 839`, `Hóa đơn số 079094012839`, `Hợp đồng số 079094012839`, `vận đơn`, `SKU`, `GD`...
 - **Hỗ trợ dấu cách không ngắt dòng (`U+00A0` / `&nbsp;`)**: `@SPACE` khớp cả khoảng trắng thường lẫn `&nbsp;` để giữ nguyên ngữ cảnh trên một dòng.
 
@@ -129,9 +129,9 @@ Yêu cầu: Python 3.10+, `fonts-liberation` (cho `Lexrail Mono`), các font g�
 pip install -r requirements.txt
 python3 compile_font.py                        # Biên dịch song song cả 69 biến thể (.ttf / .woff2) cho 5 họ chữ
 python3 compile_font.py serif code bold italic # Hoặc lọc riêng họ chữ / kiểu nét / chế độ (mask, spoof, default)
-python3 test_font.py                           # Kiểm thử HarfBuzz + metadata (690/690 ca trên cả 69 biến thể)
-python3 test_bulk_names.py                     # Quét 5 × 84.557 tổ hợp họ tên tiếng Việt (bản Regular)
-python3 test_bulk_names.py --all-styles        # Quét toàn diện 23 × 84.557 = 1.944.811 tổ hợp (0 rò rỉ)
+python3 test_font.py                           # Kiểm thử HarfBuzz + metadata (736/736 ca trên cả 69 biến thể)
+python3 test_bulk_names.py                     # Quét 5 × 84.564 tổ hợp họ tên tiếng Việt (bản Regular)
+python3 test_bulk_names.py --all-styles        # Quét toàn diện 23 × 84.564 = 1.944.972 tổ hợp (0 rò rỉ)
 python3 anti-dom/test_split_stroke.py          # Kiểm thử bảo mật Level 2 Split-Stroke
 python3 build_demo.py                          # Đóng gói lại demo/index.html (5 họ chữ + chọn trọng số)
 python3 build_challenge.py                     # Đóng gói lại challenge.html (Level 2 Split-Stroke)

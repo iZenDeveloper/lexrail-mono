@@ -174,14 +174,13 @@ HMONG_A_SURNAMES = [
 ASCII_SURNAMES_DISTINCT = [
     "Nguyen", "Tran", "Pham", "Hoang", "Huynh", "Phan", "Bui", "Ngo",
     "Duong", "Doan", "Truong", "Phung", "Luong", "Quach", "Nghiem",
-    "Chau", "Tong", "Kieu", "Vuong", "Trieu", "Khuc", "Thach", "Khuat",
-    "Diep", "Banh", "Nham", "Khong", "Uong", "Nguy", "Nhu", "Thieu",
-    "Khuong", "Thao",
+    "Chau", "Vuong", "Khuc", "Khuat", "Diep", "Khuong",
 ]
 
 # Short, English-colliding, or unaccented-UI-colliding ASCII surnames
 # (e.g. "Do", "Le", "Mac", "Ton", "Dang" [Dang Nhap], "Dinh" [Dinh Dang], "Luu" [Luu Tru], "Dao" [Dao Tao],
-# "Lam" [Lam Viec], "Trinh" [Trinh Duyet], "Quan" [Quan Ly], "Lo" [Lo Nuong], "Giang" [Giang Vien]).
+# "Lam" [Lam Viec], "Trinh" [Trinh Duyet], "Quan" [Quan Ly], "Tong" [Tong Cong], "Khong" [Khong Hop Le],
+# "Thao" [Thao Tac], "Thieu" [Thieu Thong Tin], "Nguy" [Nguy Hiem], "Nhu" [Nhu Cau], "Kieu" [Kieu Du Lieu]).
 # Only matched when the immediately following word is a known Vietnamese middle/given word!
 ASCII_SURNAMES_GUARDED = [
     "Le", "Vu", "Vo", "Do", "Ho", "Ly", "Ta", "Mai", "Cao", "Chu", "Tang",
@@ -190,6 +189,8 @@ ASCII_SURNAMES_GUARDED = [
     "Man", "Ung", "Au", "Cu", "Doi", "Luc", "Kha", "Nong", "Hua", "Tieu",
     "Quan", "Dau", "Dong", "Tuong", "Trac", "Bien", "Lanh", "Mach", "Ninh",
     "Tram", "Vong", "Lo", "Vang", "Lau", "Mua", "Hang", "Giang", "Sung",
+    "Tong", "Kieu", "Trieu", "Banh", "Nham", "Khong", "Uong", "Nguy",
+    "Nhu", "Thieu", "Thao", "Thach",
 ]
 
 # Common unaccented Vietnamese middle/given words used to validate ASCII_SURNAMES_GUARDED
@@ -207,6 +208,36 @@ ASCII_VN_NEXT_WORDS = [
     "Uyen", "Hanh", "Phat", "Nhan", "Sang", "That", "Nu", "Phuoc", "Nghia", "Binh",
     "Tuyen", "Loan", "Oanh", "Vy", "Khue", "Chau", "Truc", "Cam", "The",
     "Vu", "Quyen", "Loi", "Lam", "Kiem", "Hiep", "Phu", "Hao",
+]
+
+# High-precision lowercase Vietnamese name support (3-4 syllable names like "nguyễn minh đức", "trần thị thu hà")
+# Strictly limited to unambiguous accented lowercase surnames followed by a core lowercase Vietnamese middle name + given name,
+# inhibited after lowercase geo/org prefixes ("đường nguyễn văn linh") and stopping before Vietnamese prose function words ("tại", "và", "đang"...).
+VN_LOWER_SURNAMES = [
+    "nguyễn", "trần", "lê", "phạm", "hoàng", "huỳnh", "phan", "vũ", "võ",
+    "đặng", "bùi", "đỗ", "ngô", "dương", "đinh", "trịnh", "trương",
+    "phùng", "quách", "tống", "kiều", "vương", "khúc", "khuất", "giàng",
+]
+VN_LOWER_MIDDLES = [
+    "thị", "văn", "minh", "đức", "quốc", "gia", "ngọc", "thu", "quang", "hữu",
+    "thanh", "phương", "kim", "bảo", "xuân", "anh", "hoài", "thiên", "tấn",
+    "trung", "trọng", "khánh", "diệu", "bích", "hải", "lan", "thảo", "tuyết",
+    "như", "hoàng", "thúy", "hồng", "tuấn", "việt", "mạnh", "tiến", "duy",
+    "thùy", "hà", "hòa", "thành", "vĩnh", "thất",
+]
+VN_LOWER_GEO_PREFIXES = [
+    "đường", "phố", "ngõ", "hẻm", "quận", "huyện", "phường", "xã", "tỉnh",
+    "trường", "cầu", "chợ", "chùa", "lăng", "ngân hàng", "cửa hàng", "nhà hàng",
+    "công ty", "tập đoàn", "bảo tàng", "bệnh viện", "học viện", "thành phố", "tp.",
+]
+VN_LOWER_STOPWORDS = [
+    "tại", "ở", "và", "của", "cho", "với", "là", "đã", "đang", "sẽ", "có",
+    "không", "được", "trong", "khi", "từ", "đến", "về", "vào", "ra", "lên",
+    "xuống", "đi", "để", "nên", "nhưng", "mà", "thì", "hay", "hoặc", "bị",
+    "vừa", "cũng", "đều", "rất", "này", "đó", "kia", "sống", "làm", "học",
+    "mua", "bán", "gửi", "gọi", "nhắn", "hỏi", "nói", "báo", "nhận", "trả",
+    "hủy", "xem", "bằng", "theo", "trên", "dưới", "giữa", "sau", "trước",
+    "cùng", "hơn", "nhất", "rồi", "vẫn", "chưa", "còn", "nhiều", "một", "hai",
 ]
 
 # Person-role prefixes that turn a following org keyword into a PERSON reference instead of an org name
@@ -332,9 +363,9 @@ VN_MIDDLE_NAMES = [
 VN_SINGLE_NAME_CHARS = "ÝÁÍÚÊÔƠƯ"
 
 # Static non-person capitalized phrases to mark .safe before name detection
-# Note: All entries except "Hồ Chí Minh" automatically skip .safe when preceded by a surname/honorific
-# (so "Trần Hải Phòng", "Nguyễn Hà Nội", "Lê Đà Nẵng", "Nguyễn Việt Nam" are masked as person names,
-# while "tại Hải Phòng", "TP. Hồ Chí Minh", "Hà Nội", "Minh Bạch" stay safe!).
+# Note: All entries except ALWAYS_SAFE_PHRASES automatically skip .safe when preceded by a surname/honorific
+# (so "Trần Hải Phòng", "Do Hai Phong", "TÔ THANH HOA", "Nguyễn Hà Nội", "Nguyễn Việt Nam" are masked as person names,
+# while "tại Hải Phòng", "TP. Hồ Chí Minh", "Thái Lan", "Hà Nội", "Minh Bạch" stay safe!).
 STATIC_SAFE_PHRASES = [
     "Hồ Chí Minh", "Hà Nội", "Việt Nam", "Hoàng Mai", "Đà Nẵng",
     "Hải Phòng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Hòa Bình",
@@ -342,9 +373,9 @@ STATIC_SAFE_PHRASES = [
     "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Công Khai",
     "Bảo Mật", "Tài Chính", "Công Nghệ", "Thông Tin", "Cộng Hòa",
     "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng",
-    # Additional provinces/regions that start with extended surnames (Hà, Thái, Cao, Lâm, Ninh, Châu...)
+    # Additional provinces/regions/countries that start with surnames
     "Hà Giang", "Hà Tĩnh", "Hà Nam", "Hà Đông", "Hà Tiên",
-    "Thái Bình", "Thái Nguyên", "Cao Bằng", "Lâm Đồng", "Ninh Bình", "Ninh Thuận",
+    "Thái Bình", "Thái Nguyên", "Thái Lan", "Cao Bằng", "Lâm Đồng", "Ninh Bình", "Ninh Thuận",
     "Châu Âu", "Châu Á", "Châu Mỹ", "Châu Phi", "Thanh Hóa", "Bình Định", "Bình Thuận",
 ]
 
@@ -357,26 +388,41 @@ AMBIGUOUS_PERSON_STATIC_PHRASES = {
     "Ninh Bình", "Lâm Đồng", "Cao Bằng",
 }
 
-# Phrases that are ALWAYS preserved safe even without preceding geo prefix
-ALWAYS_SAFE_PHRASES = {"Hồ Chí Minh"}
+# Phrases that are ALWAYS preserved safe even after a surname (never real person names)
+ALWAYS_SAFE_PHRASES = {
+    "Hồ Chí Minh", "Bảo Mật", "Tài Chính", "Công Nghệ", "Thông Tin",
+    "Cộng Hòa", "Độc Lập", "Chính Phủ", "Quốc Hội", "Ngân Hàng", "Công Khai",
+}
+
+# 2-word geo/country/adjective phrases that stay safe standalone ("Châu Mỹ", "Thái Lan", "Nghiêm Trọng"),
+# but never inhibit 3-syllable person names ("Châu Mỹ An", "Thái Lan Anh", "Nghiêm Trọng Nghĩa")!
+TWO_WORD_GUARDED_PHRASES = {"Châu Mỹ", "Thái Lan", "Nghiêm Trọng"}
 
 # Non-propagating UI / menu / heading phrases that start with a surname (Tier 1 or guarded)
 # Marked .safe AFTER InhibitGeoOrgProp so they NEVER bleed into a following person name ("Hồ Sơ Nguyễn Văn An" -> safe + masked!),
-# while preventing UI headings/menus ("ĐÀO TẠO NHÂN VIÊN", "Hồ Sơ", "Quản Lý", "Lý Do", "Lưu Trữ", "Đăng Tải", "Định Dạng") from false-masking.
+# while preventing UI headings/menus ("QUAN TRỌNG", "Lương Cơ Bản", "Tiêu Chí", "Tong Cong", "ĐÀO TẠO NHÂN VIÊN", "Phạm Vi") from false-masking.
 UI_SAFE_PHRASES = [
+    "Quan Trọng", "Tiêu Chí",
+    "Lương Cơ", "Lương Tháng", "Lương Cứng", "Lương Mềm", "Lương Thưởng",
+    "Lương Hưu", "Lương Thực", "Lương Khởi", "Lương Tối", "Lương Net", "Lương Gross",
+    "Tổng Cộng", "Tổng Quan", "Tổng Tiền", "Tổng Đài", "Tổng Hợp", "Tổng Kết", "Tổng Số", "Tổng Thể", "Tổng Giám",
+    "Phạm Vi", "Phạm Pháp", "Phạm Luật", "Phạm Tội",
+    "Nghiêm Cấm", "Nghiêm Ngặt", "Nghiêm Túc", "Nghiêm Trọng",
     "Đào Tạo", "Hồ Sơ", "Lý Do", "Lý Lịch", "Lý Thuyết", "Lý Tưởng",
-    "Lưu Trữ", "Lưu Ý", "Lưu Lượng", "Lưu Hành", "Lưu Thông",
+    "Lưu Trữ", "Lưu Ý", "Lưu Lượng", "Lưu Hành", "Lưu Thông", "Lưu Lại", "Lưu Nháp", "Lưu Thay",
     "Đoàn Kết", "Đoàn Thể",
-    "Tăng Trưởng", "Tăng Cường", "Tăng Tốc", "Tăng Giá", "Tăng Ca",
+    "Tăng Trưởng", "Tăng Cường", "Tăng Tốc", "Tăng Giá", "Tăng Ca", "Tăng Dần", "Tăng Thêm",
     "Cao Cấp", "Cao Đẳng", "Cao Tốc", "Cao Điểm", "Cao Nhất",
-    "Chu Kỳ", "Chu Trình", "Chu Đáo", "Chu Cấp",
-    "Thái Độ", "Triệu Chứng", "Triệu Tập",
+    "Chu Kỳ", "Chu Trình", "Chu Đáo", "Chu Cấp", "Chu Vi",
+    "Thái Độ", "Triệu Chứng", "Triệu Tập", "Triệu Đồng",
     "Tôn Giáo", "Tôn Trọng", "Tôn Vinh",
     "Lâm Sàng", "Lâm Nghiệp",
     "Quản Lý", "Quản Trị",
     "Xử Lý", "Đại Lý", "Hợp Lý", "Vật Lý", "Tâm Lý", "Pháp Lý", "Địa Lý", "Trợ Lý", "Bệnh Lý", "Nguyên Lý", "Đạo Lý",
     "Đăng Nhập", "Đăng Ký", "Đăng Xuất", "Đăng Tải",
-    "Định Dạng", "Độ Dài", "Biện Minh",
+    "Định Dạng", "Độ Dài", "Biện Minh", "Mặc Định",
+    "Vũ Trụ", "Vũ Khí", "Kiều Hối", "Kiều Bào", "Châu Lục",
+    "Nguyên Tắc", "Nguyên Liệu", "Nguyên Bản",
     "Hàng Hóa", "Hàng Hải", "Hạng Nhất",
     "Mùa Xuân", "Mùa Thu", "Mùa Hạ", "Mùa Đông",
 ]
@@ -720,7 +766,7 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     digit_gs = [cmap[ord(c)] for c in DIGITS]
     email_gs = [cmap[ord(c)] for c in EMAIL_LOCAL_CHARS]
 
-    space_tag_suffixes = ("role", "sur", "mid", "vnext", "vnext_caps")
+    space_tag_suffixes = ("role", "sur", "mid", "vnext", "vnext_caps", "geo", "lsur", "lmid", "lgiven")
     for sp in space_gs:
         for suf in space_tag_suffixes:
             ensure_glyph(sp, f"{sp}.{suf}", add_bar=False)
@@ -809,7 +855,12 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     fea.append(f"@SPACE_MID = [{' '.join(sp + '.mid' for sp in space_gs)}];")
     fea.append(f"@SPACE_VNEXT = [{' '.join(sp + '.vnext' for sp in space_gs)}];")
     fea.append(f"@SPACE_VNEXT_CAPS = [{' '.join(sp + '.vnext_caps' for sp in space_gs)}];")
-    fea.append("@SPACE_ANY = [@SPACE @SPACE_ROLE @SPACE_SUR @SPACE_MID @SPACE_VNEXT @SPACE_VNEXT_CAPS];")
+    fea.append(f"@SPACE_GEO = [{' '.join(sp + '.geo' for sp in space_gs)}];")
+    fea.append(f"@SPACE_LSUR = [{' '.join(sp + '.lsur' for sp in space_gs)}];")
+    fea.append(f"@SPACE_LMID = [{' '.join(sp + '.lmid' for sp in space_gs)}];")
+    fea.append(f"@SPACE_LGIVEN = [{' '.join(sp + '.lgiven' for sp in space_gs)}];")
+    fea.append("@SPACE_NON_GEO = [@SPACE @SPACE_ROLE @SPACE_SUR @SPACE_MID @SPACE_VNEXT @SPACE_VNEXT_CAPS];")
+    fea.append("@SPACE_ANY = [@SPACE @SPACE_ROLE @SPACE_SUR @SPACE_MID @SPACE_VNEXT @SPACE_VNEXT_CAPS @SPACE_GEO @SPACE_LSUR @SPACE_LMID @SPACE_LGIVEN];")
     fea.append(f"@VN_UPPER = [{' '.join(vn_upper_gs)}];")
     fea.append(f"@VN_SINGLE_NAME = [{' '.join(cmap[ord(c)] for c in VN_SINGLE_NAME_CHARS)}];")
     fea.append(f"@VN_UPPER_SAFE = [{' '.join(g + '.safe' for g in vn_upper_gs)}];")
@@ -844,8 +895,24 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         f"sub {sp} by {sp}.vnext_caps; sub {sp}.role by {sp}.vnext_caps; sub {sp}.sur by {sp}.vnext_caps; sub {sp}.mid by {sp}.vnext_caps;"
         for sp in space_gs
     )
+    geo_rules = " ".join(
+        f"sub {sp} by {sp}.geo; sub {sp}.role by {sp}.geo; sub {sp}.sur by {sp}.geo; sub {sp}.mid by {sp}.geo; sub {sp}.vnext by {sp}.geo; sub {sp}.vnext_caps by {sp}.geo;"
+        for sp in space_gs
+    )
+    lsur_rules = " ".join(
+        f"sub {sp} by {sp}.lsur; sub {sp}.role by {sp}.lsur; sub {sp}.sur by {sp}.lsur; sub {sp}.mid by {sp}.lsur; sub {sp}.vnext by {sp}.lsur; sub {sp}.vnext_caps by {sp}.lsur;"
+        for sp in space_gs
+    )
+    lgiven_rules = " ".join(
+        f"sub {sp} by {sp}.lgiven; sub {sp}.role by {sp}.lgiven; sub {sp}.sur by {sp}.lgiven; sub {sp}.mid by {sp}.lgiven; sub {sp}.vnext by {sp}.lgiven; sub {sp}.vnext_caps by {sp}.lgiven;"
+        for sp in space_gs
+    )
     fea.append(f"lookup ToVNextSpace     {{ {vnext_rules} }} ToVNextSpace;")
     fea.append(f"lookup ToVNextCapsSpace {{ {vnext_caps_rules} }} ToVNextCapsSpace;")
+    fea.append(f"lookup ToGeoSpace       {{ {geo_rules} }} ToGeoSpace;")
+    fea.append(f"lookup ToLSurSpace      {{ {lsur_rules} }} ToLSurSpace;")
+    fea.append("lookup ToLMidSpace      { sub @SPACE_LSUR by @SPACE_LMID; } ToLMidSpace;")
+    fea.append(f"lookup ToLGivenSpace    {{ {lgiven_rules} }} ToLGivenSpace;")
     fea.append("lookup ToSafeUpper { sub @VN_UPPER by @VN_UPPER_SAFE; } ToSafeUpper;")
     fea.append("lookup ToSafeNum   { sub @DIGIT by @DIGIT_SAFE; } ToSafeNum;")
     fea.append("lookup ToPiiName   { sub @VN_ALL by @VN_ALL_PII; } ToPiiName;")
@@ -880,16 +947,17 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         fea.append(f"    sub {keyed_space_rule(role, 'ToRoleSpace')};")
     fea.append("  } MarkRoleSpace;")
 
-    safe_short_ascii_sur = ["Le", "Vu", "Vo", "Mai", "Ton"]
     sur_lead_words = list(dict.fromkeys(
         HONORIFIC_PREFIXES
         + CAPS_HONORIFIC_PREFIXES
         + VN_SURNAMES
         + [s.upper() for s in VN_SURNAMES]
+        + VN_SURNAMES_GUARDED
+        + [s.upper() for s in VN_SURNAMES_GUARDED]
         + ASCII_SURNAMES_DISTINCT
         + [s.upper() for s in ASCII_SURNAMES_DISTINCT]
-        + safe_short_ascii_sur
-        + [s.upper() for s in safe_short_ascii_sur]
+        + ASCII_SURNAMES_GUARDED
+        + [s.upper() for s in ASCII_SURNAMES_GUARDED]
     ))
     sur_lead_set = set(sur_lead_words)
     core_mid_names = VN_MIDDLE_NAMES[:35] + ["Hà", "Hòa", "Thành", "Tiến", "Mạnh", "Đại", "Thất"]
@@ -936,8 +1004,8 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     fea.append("  } InhibitGeoOrg1;")
 
     # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Hải Phòng", "Minh Bạch"...) in Title, ALL CAPS, and ASCII forms
-    # All phrases except "Hồ Chí Minh" skip .safe when preceded by a surname/honorific (or middle name for ambiguous ones),
-    # so "Trần Hải Phòng", "Nguyễn Hà Nội", "Nguyễn Thị Hoàng Mai", "TRẦN HẢI PHÒNG", "Tran Hai Phong" ARE detected!
+    # All phrases except ALWAYS_SAFE_PHRASES skip .safe when preceded by a surname/honorific (or middle name for ambiguous ones),
+    # so "Trần Hải Phòng", "Do Hai Phong", "TÔ THANH HOA", "Nguyễn Hà Nội", "Nguyễn Thị Hoàng Mai" ARE detected!
     fea.append("  lookup InhibitStaticPhrases {")
     seen_static = set()
     for base_phrase in STATIC_SAFE_PHRASES:
@@ -969,8 +1037,9 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
             ign_seq = " ".join(ign_parts)
             if needs_left_boundary(phrase):
                 fea.append(f"    ignore sub @VN_ALL {ign_seq};")
-            if base_phrase == "Châu Mỹ":
-                # Keep 2-word continent "Châu Mỹ" safe, but never inhibit 3-syllable person names like "Châu Mỹ An" / "Châu Mỹ Linh"!
+            if base_phrase in TWO_WORD_GUARDED_PHRASES:
+                # Keep 2-word geo/country phrases ("Châu Mỹ", "Thái Lan") safe standalone,
+                # but never inhibit 3-syllable person names like "Châu Mỹ An" / "Thái Lan Anh"!
                 fea.append(f"    ignore sub {ign_seq} {space_g} @VN_UPPER;")
             if base_phrase in AMBIGUOUS_PERSON_STATIC_PHRASES:
                 fea.append(f"    ignore sub [@SPACE_SUR @SPACE_MID] {ign_seq};")
@@ -1197,11 +1266,12 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
             sub_body, ign_seq = build_multiword_safe_rule(phrase)
             fea.append(f"    ignore sub [@VN_ALL @VN_UPPER_SAFE] {ign_seq};")
             fea.append(f"    ignore sub {ign_seq} @VN_ALL;")
-            fea.append(f"    ignore sub [@SPACE_SUR @SPACE_MID] {ign_seq};")
+            if base_phrase in TWO_WORD_GUARDED_PHRASES:
+                fea.append(f"    ignore sub {ign_seq} {space_g} @VN_UPPER;")
             fea.append(f"    sub {sub_body};")
     fea.append("  } InhibitUiPhrases;")
 
-    # --- Phase 8: Vietnamese Full Names (Tier 1 + Tier 2 Guarded + H'Mông A + ALL CAPS + Unaccented ASCII + Honorifics) ---
+    # --- Phase 8: Vietnamese Full Names (Tier 1 + Tier 2 Guarded + H'Mông A + ALL CAPS + Unaccented ASCII + Honorifics + Lowercase) ---
     # First tag spaces immediately preceding known Vietnamese middle/given words (accented non-ASCII middle names + vetted
     # unaccented ASCII_VN_NEXT_WORDS, strictly excluding English stopwords) so Tier 2 guarded surnames ("Quản", "Tiêu", "Phí",
     # "Trình", "Lò") and short/ambiguous ASCII surnames ("Le", "Do", "Dang", "Quan") match real Vietnamese names while
@@ -1247,7 +1317,7 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_UPPER;")
         fea.append(f"    sub {tagged} {space_g} @VN_SINGLE_NAME;")
 
-    # 2. Tier 2 guarded accented surnames ("Quản Trọng Nghĩa", "Đàm Vĩnh Hưng", "Lò Văn Sơn", "LÒ VĂN SƠN")
+    # 2. Tier 2 guarded accented surnames ("Quản Trọng Nghĩa", "Đàm Vĩnh Hưng", "Lò Văn Sơn", "TÔ THANH HOA")
     for sur in dict.fromkeys(VN_SURNAMES_GUARDED):
         if sur in VN_SURNAMES:
             continue
@@ -1282,7 +1352,7 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         tagged_up = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur_up)
         fea.append(f"    sub {tagged_up} {space_g} @VN_UPPER @VN_UPPER;")
 
-    # 5. Guarded short/ambiguous ASCII surnames ("Le Thi Hoa", "Do Minh Duc", "Ton That Tung", "Quan Van Minh", "Dang Van Lam")
+    # 5. Guarded short/ambiguous ASCII surnames ("Le Thi Hoa", "Do Hai Phong", "Ton That Tung", "Quan Van Minh", "Dang Van Lam")
     for sur in dict.fromkeys(ASCII_SURNAMES_GUARDED):
         if sur in vn_all_sur:
             continue
@@ -1314,9 +1384,63 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         fea.append(f"    sub {seq} {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } DetectNameHonorific;")
 
-    # Propagate .pii_name across current syllable (Title Case OR ALL CAPS), then hop across space (up to 4 syllables)
+    # --- Phase 8b: High-Precision Lowercase Vietnamese Full Names ("nguyễn minh đức", "trần thị thu hà") ---
+    # Runs AFTER DetectNameSurname/DetectNameHonorific so its temporary space tags never interfere with uppercase detection.
+    fea.append("  lookup MarkLowerGeoSpace {")
+    for exc in ("yêu cầu", "nhu cầu", "toàn cầu", "địa cầu", "thị trường", "môi trường", "hội trường", "công trường", "chiến trường"):
+        exc_m = " ".join(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'" for ch in exc)
+        fea.append(f"    ignore sub {exc_m} @SPACE_NON_GEO';")
+    for geo in dict.fromkeys(VN_LOWER_GEO_PREFIXES):
+        geo_m = " ".join(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'" for ch in geo)
+        fea.append(f"    ignore sub [@VN_ALL @VN_UPPER_SAFE @VN_ALL_PII] {geo_m} @SPACE_NON_GEO';")
+        fea.append(f"    sub {geo_m} @SPACE_NON_GEO' lookup ToGeoSpace @VN_LOWER;")
+    fea.append("  } MarkLowerGeoSpace;")
+
+    fea.append("  lookup MarkLowerStopSpace {")
+    for sw in dict.fromkeys(VN_LOWER_STOPWORDS):
+        wseq = gname_seq(cmap, sw, space_tok=space_g)
+        fea.append(f"    ignore sub @SPACE_NON_GEO' {wseq} @VN_ALL;")
+        fea.append(f"    sub @SPACE_NON_GEO' lookup ToGeoSpace {wseq};")
+    fea.append("  } MarkLowerStopSpace;")
+
+    fea.append("  lookup MarkLowerSurSpace {")
+    vq_sur = " ".join(f"{cmap[ord(c)]}'" for c in "vương")
+    vq_mid = " ".join(cmap[ord(c)] for c in "quốc")
+    fea.append(f"    ignore sub {vq_sur} @SPACE_NON_GEO' {vq_mid};")
+    hg_sur = " ".join(f"{cmap[ord(c)]}'" for c in "hoàng")
+    hg_mid = " ".join(cmap[ord(c)] for c in "gia")
+    fea.append(f"    ignore sub {hg_sur} @SPACE_NON_GEO' {hg_mid};")
+    for sur in dict.fromkeys(VN_LOWER_SURNAMES):
+        sur_m = " ".join(f"{cmap[ord(c)]}'" for c in sur)
+        fea.append(f"    ignore sub [@VN_ALL @VN_UPPER_SAFE @VN_ALL_PII] {sur_m} @SPACE_NON_GEO';")
+        fea.append(f"    ignore sub [@SPACE_GEO @SPACE_LSUR] {sur_m} @SPACE_NON_GEO';")
+        fea.append(f"    sub {sur_m} @SPACE_NON_GEO' lookup ToLSurSpace @VN_LOWER;")
+    fea.append("  } MarkLowerSurSpace;")
+
+    fea.append("  lookup MarkLowerMidSpace {")
+    for mid in dict.fromkeys(VN_LOWER_MIDDLES):
+        mid_m = " ".join(f"{cmap[ord(c)]}'" for c in mid)
+        fea.append(f"    sub @SPACE_LSUR' lookup ToLMidSpace {mid_m} @SPACE_NON_GEO' lookup ToLGivenSpace @VN_LOWER @VN_LOWER;")
+    fea.append("  } MarkLowerMidSpace;")
+
+    fea.append("  lookup MarkLowerMidSpace2 {")
+    for mid in dict.fromkeys(VN_LOWER_MIDDLES):
+        mid_m = " ".join(f"{cmap[ord(c)]}'" for c in mid)
+        fea.append(f"    sub @SPACE_LGIVEN {mid_m} @SPACE_NON_GEO' lookup ToLGivenSpace @VN_LOWER @VN_LOWER;")
+    fea.append("  } MarkLowerMidSpace2;")
+
+    fea.append("  lookup DetectNameLowercase {")
+    for sur in dict.fromkeys(VN_LOWER_SURNAMES):
+        ign = f"{cmap[ord(sur[0])]}' " + " ".join(cmap[ord(c)] for c in sur[1:])
+        tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
+        fea.append(f"    ignore sub [@VN_ALL @VN_UPPER_SAFE @VN_ALL_PII] {ign};")
+        fea.append(f"    sub {tagged} @SPACE_LMID;")
+    fea.append("  } DetectNameLowercase;")
+
+    # Propagate .pii_name across current syllable (Title Case, ALL CAPS, or Lowercase), then hop across space (up to 4 syllables)
     # Note: Title Case words end in @VN_LOWER_PII so they NEVER hop into ALL CAPS acronyms (CCCD, SĐT, VCB, PDF);
-    # ALL CAPS words end in @VN_UPPER_PII @VN_UPPER_PII so they hop cleanly across ALL CAPS name syllables!
+    # ALL CAPS words end in @VN_UPPER_PII @VN_UPPER_PII so they hop cleanly across ALL CAPS name syllables;
+    # Lowercase words ONLY hop across @SPACE_LMID / @SPACE_LGIVEN so they NEVER bleed into following lowercase prose!
     for idx in (1, 2, 3, 4):
         if idx > 1:
             fea.append(f"  lookup HopNameWord{idx} {{")
@@ -1326,9 +1450,16 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
                 # H'Mông single-letter middle name "A" followed by capitalized given name ("Giàng A Páo", "GIÀNG A PÁO")
                 fea.append(f"    sub @VN_ALL_PII {space_g} {g_A}' lookup ToPiiName {space_g} @VN_UPPER @VN_LOWER;")
                 fea.append(f"    sub @VN_UPPER_PII @VN_UPPER_PII {space_g} {g_A}' lookup ToPiiName {space_g} @VN_UPPER @VN_UPPER;")
+                # Lowercase middle name after lowercase surname ("nguyễn minh đức")
+                fea.append("    sub @VN_LOWER_PII @SPACE_LMID @VN_LOWER' lookup ToPiiName;")
             elif idx == 3:
                 # Hop from single-letter ALL CAPS "A.pii_name" into ALL CAPS given name ("GIÀNG A PÁO")
                 fea.append(f"    sub @VN_UPPER_PII {space_g} {g_A}.pii_name {space_g} @VN_UPPER' lookup ToPiiName @VN_UPPER;")
+                # Lowercase given name (or 2nd middle name) after lowercase middle name
+                fea.append("    sub @VN_LOWER_PII @SPACE_LGIVEN @VN_LOWER' lookup ToPiiName;")
+            elif idx == 4:
+                # 4th syllable of 4-syllable lowercase name ("nguyễn thị thu hà")
+                fea.append("    sub @VN_LOWER_PII @SPACE_LGIVEN @VN_LOWER' lookup ToPiiName;")
             fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
             fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
             fea.append(f"  }} HopNameWord{idx};")
