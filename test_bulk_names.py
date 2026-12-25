@@ -62,6 +62,17 @@ def scan_font(font_path):
         "Lê Văn An Toàn",
         "Nguyễn Mạnh Trường Sơn",
         "Trần Đại Hòa Bình",
+        "NGUYỄN MINH ĐỨC",
+        "TRẦN HẢI PHÒNG",
+        "TÔN THẤT TÙNG",
+        "Nguyen Minh Duc",
+        "Le Thi Hoa",
+        "Ton That Tung",
+        "Tôn Thất Tùng",
+        "Trần Hải Phòng",
+        "Nguyễn Thị Hải Phòng",
+        "Hà Anh Tuấn",
+        "Mạc Văn Khoa",
     ]
     all_names = names + extra
     print(f"Scanning {len(all_names):,} Vietnamese full names via hb-shape ({font_path.name})...")

@@ -22,7 +22,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, woff2
+from fontTools.ttLib.tables.DefaultTable import DefaultTable
 from fontTools.subset import Subsetter, Options
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -33,7 +34,7 @@ REPO_DIR = Path(__file__).resolve().parent
 VENDOR_DIR = REPO_DIR / "vendor"
 OUT_DIR = REPO_DIR / "dist"
 LIBERATION_DIR = Path("/usr/share/fonts/truetype/liberation")
-FONT_VERSION = "0.7.0"
+FONT_VERSION = "0.8.0"
 
 STYLES = {
     "regular":  {"tag": "Regular",  "label": "Regular",  "weight": 400, "italic": False, "ribbi": True},
@@ -119,41 +120,171 @@ SUBSET_TEXT = ASCII_PRINT + VN_UPPER + VN_LOWER + EXTRA_CHARS
 
 EMAIL_LOCAL_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-"
 
-# Top 40 Vietnamese surnames (~96% population coverage)
+def strip_vn_accents(s):
+    """Strip Vietnamese diacritics (preserving exact character length, mapping đ/Đ -> d/D)."""
+    out = []
+    for ch in unicodedata.normalize("NFD", s):
+        if unicodedata.combining(ch):
+            continue
+        if ch == "đ":
+            out.append("d")
+        elif ch == "Đ":
+            out.append("D")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+# Extended Vietnamese surnames (88 surnames, ~99%+ population coverage, incl. Tôn / Tôn Thất, Hà, Tô, Mạc, Thạch, Đàm...)
 VN_SURNAMES = [
+    # Original top 40
     "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ",
     "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Đinh", "Đào", "Đoàn",
     "Trịnh", "Mai", "Trương", "Cao", "Lâm", "Lưu",
     "Tạ", "Phùng", "Lương", "Chu", "Tăng", "Quách", "Lại", "Nghiêm", "Thái",
-    "Châu", "Tống", "Kiều", "Vương", "Triệu", "Khúc"
+    "Châu", "Tống", "Kiều", "Vương", "Triệu", "Khúc",
+    # Extended Vietnamese surnames (+48)
+    "Tôn", "Tô", "Hà", "Mạc", "Thạch", "Đàm", "Khuất", "Diệp", "Bành", "Nhâm",
+    "Nông", "Sầm", "Khổng", "Cấn", "Doãn", "Hứa", "Tiêu", "Quản", "Phí", "Thân",
+    "Đậu", "Đổng", "Lữ", "Lã", "Uông", "Tào", "Tưởng", "Mẫn", "Ngụy", "Nhữ",
+    "Thiều", "Trình", "Trác", "Ưng", "Âu", "Biện", "Chử", "Cù", "Đới", "Khương",
+    "Lãnh", "Mạch", "Ninh", "Thào", "Trầm", "Lục", "Kha", "Vòng",
+]
+
+# Unaccented ASCII surnames that are unmistakably Vietnamese (zero English word collisions)
+ASCII_SURNAMES_DISTINCT = [
+    "Nguyen", "Tran", "Pham", "Hoang", "Huynh", "Phan", "Dang", "Bui", "Ngo",
+    "Duong", "Dinh", "Dao", "Doan", "Trinh", "Truong", "Lam", "Luu", "Phung",
+    "Luong", "Quach", "Nghiem", "Chau", "Tong", "Kieu", "Vuong", "Trieu", "Khuc",
+    "Thach", "Khuat", "Diep", "Banh", "Nham", "Nong", "Khong", "Hua", "Tieu",
+    "Quan", "Dau", "Dong", "Uong", "Tuong", "Nguy", "Nhu", "Thieu", "Trac",
+    "Bien", "Khuong", "Lanh", "Mach", "Ninh", "Thao", "Tram", "Vong",
+]
+
+# Short / English-colliding ASCII surnames (e.g. "Do", "Le", "Mac", "Ton", "Can", "Than")
+# Only matched when the immediately following word is a known Vietnamese middle/given name!
+ASCII_SURNAMES_GUARDED = [
+    "Le", "Vu", "Vo", "Do", "Ho", "Ly", "Ta", "Mai", "Cao", "Chu", "Tang",
+    "Lai", "Thai", "Ha", "To", "Ton", "Mac", "Dam", "Sam", "Can", "Phi",
+    "Than", "Lu", "La", "Tao", "Man", "Ung", "Au", "Cu", "Doi", "Luc", "Kha",
+]
+
+# Common unaccented Vietnamese middle/given words used to validate ASCII_SURNAMES_GUARDED
+# (strictly excluding English stopwords like An, To, Do, My, In, At, By, Of, No, On, Or, So)
+ASCII_VN_NEXT_WORDS = [
+    "Thi", "Van", "Minh", "Duc", "Quoc", "Gia", "Ngoc", "Thu", "Quang", "Huu",
+    "Thanh", "Phuong", "Kim", "Bao", "Xuan", "Anh", "Thai", "Cong", "Dinh", "Nhat",
+    "Khanh", "Hoai", "Thien", "Tan", "Trung", "Trong", "Dieu", "Bich", "Hai", "Lan",
+    "Thao", "Tuyet", "Nhu", "Hoang", "Thuy", "Hong", "Tuan", "Viet", "Manh", "Tien",
+    "Duy", "Chi", "Ha", "Hoa", "Dai", "Tri", "Ba", "Sy", "Si", "Dang", "Ngan",
+    "Linh", "Tu", "Phuc", "Loc", "Tai", "Tam", "Son", "Huy", "Nam", "Vinh", "Hung",
+    "Dung", "Cuong", "Kien", "Long", "Quan", "Tung", "Phong", "Thinh", "Thang",
+    "Khoi", "Khoa", "Toan", "Dat", "Huong", "Trang", "Quynh", "Giang", "Hien",
+    "Nhi", "Yen", "Khai", "Khang", "Nguyen", "Truong", "Thuong", "Nguyet", "Tram",
+    "Uyen", "Hanh", "Phat", "Nhan", "Sang", "That", "Nu", "Phuoc", "Nghia", "Binh",
+    "Tuyen", "Loan", "Oanh", "Vy", "Ly", "Khue", "Chau", "Truc", "Cam", "The",
+    "Vu", "Ngoc", "Quyen", "Loi", "Lam", "Kiem", "Hiep", "Cuong", "Phu", "Hao",
+]
+
+# Person-role prefixes that turn a following org keyword into a PERSON reference instead of an org name
+# e.g. "Chủ cửa hàng Lê Thị Hoa", "Giám đốc công ty Nguyễn Văn An", "Chủ tịch tập đoàn Phạm Minh Đức"
+PERSON_ROLE_PREFIXES = [
+    # Multi-word roles FIRST so "Chủ tịch" marks space after "tịch" rather than after "Chủ"
+    "chủ tịch", "Chủ tịch", "Chủ Tịch", "CHỦ TỊCH",
+    "chủ sở hữu", "Chủ sở hữu", "Chủ Sở Hữu", "CHỦ SỞ HỮU",
+    "giám đốc", "Giám đốc", "Giám Đốc", "GIÁM ĐỐC",
+    "quản lý", "Quản lý", "Quản Lý", "QUẢN LÝ",
+    "nhân viên", "Nhân viên", "Nhân Viên", "NHÂN VIÊN",
+    "trưởng phòng", "Trưởng phòng", "Trưởng Phòng", "TRƯỞNG PHÒNG",
+    "phó phòng", "Phó phòng", "Phó Phòng", "PHÓ PHÒNG",
+    "hiệu trưởng", "Hiệu trưởng", "Hiệu Trưởng", "HIỆU TRƯỞNG",
+    "giáo viên", "Giáo viên", "Giáo Viên", "GIÁO VIÊN",
+    "sinh viên", "Sinh viên", "Sinh Viên", "SINH VIÊN",
+    "học sinh", "Học sinh", "Học Sinh", "HỌC SINH",
+    "bác sĩ", "Bác sĩ", "Bác Sĩ", "BÁC SĨ",
+    "bệnh nhân", "Bệnh nhân", "Bệnh Nhân", "BỆNH NHÂN",
+    "kế toán", "Kế toán", "Kế Toán", "KẾ TOÁN",
+    "đại diện", "Đại diện", "Đại Diện", "ĐẠI DIỆN",
+    "bảo vệ", "Bảo vệ", "Bảo Vệ", "BẢO VỆ",
+    "tài xế", "Tài xế", "Tài Xế", "TÀI XẾ",
+    "khách hàng", "Khách hàng", "Khách Hàng", "KHÁCH HÀNG",
+    "chủ", "Chủ", "CHỦ",
+    # Unaccented equivalents
+    "chu tich", "Chu tich", "Chu Tich", "CHU TICH",
+    "giam doc", "Giam doc", "Giam Doc", "GIAM DOC",
+    "quan ly", "Quan ly", "Quan Ly", "QUAN LY",
+    "nhan vien", "Nhan vien", "Nhan Vien", "NHAN VIEN",
+    "hieu truong", "Hieu truong", "Hieu Truong", "HIEU TRUONG",
+    "bac si", "Bac si", "Bac Si", "BAC SI",
+    "dai dien", "Dai dien", "Dai Dien", "DAI DIEN",
+    "chu",
+    "CEO", "CTO", "CFO", "COO",
+]
+
+# Organization keywords that should NOT inhibit a following person name when preceded by PERSON_ROLE_PREFIXES
+ROLE_EXEMPT_ORG_KEYWORDS = [
+    "ngân hàng", "Ngân hàng", "Ngân Hàng", "NGÂN HÀNG",
+    "cửa hàng", "Cửa hàng", "Cửa Hàng", "CỬA HÀNG",
+    "nhà hàng", "Nhà hàng", "Nhà Hàng", "NHÀ HÀNG",
+    "công ty", "Công ty", "Công Ty", "CÔNG TY",
+    "tập đoàn", "Tập đoàn", "Tập Đoàn", "TẬP ĐOÀN",
+    "bệnh viện", "Bệnh viện", "Bệnh Viện", "BỆNH VIỆN",
+    "học viện", "Học viện", "Học Viện", "HỌC VIỆN",
+    "trường", "Trường", "TRƯỜNG",
+    "ngan hang", "Ngan hang", "Ngan Hang", "NGAN HANG",
+    "cua hang", "Cua hang", "Cua Hang", "CUA HANG",
+    "nha hang", "Nha hang", "Nha Hang", "NHA HANG",
+    "cong ty", "Cong ty", "Cong Ty", "CONG TY",
+    "tap doan", "Tap doan", "Tap Doan", "TAP DOAN",
+    "benh vien", "Benh vien", "Benh Vien", "BENH VIEN",
+    "hoc vien", "Hoc vien", "Hoc Vien", "HOC VIEN",
+    "truong", "Truong", "TRUONG",
 ]
 
 # Geo / Organization prefixes that inhibit Name detection on following capitalized words
-# Use explicit 2-word bigrams in all 3 standard Vietnamese casing forms (lower, Sentence, Title)
-# so phrases like "Khách hàng Trần Quang Huy" are NEVER inhibited while "Bệnh Viện Nguyễn Tri Phương" IS!
+# Use explicit 2-word bigrams in lower, Sentence, Title, ALL CAPS, and unaccented forms
 GEO_ORG_INHIBITORS = [
-    "đường", "Đường", "phố", "Phố", "ngõ", "Ngõ", "ngách", "hẻm", "Hẻm",
-    "quận", "Quận", "huyện", "Huyện", "phường", "Phường", "xã", "Xã",
-    "tỉnh", "Tỉnh", "trường", "Trường", "THPT", "THCS", "ĐH",
-    "cầu", "Cầu", "chợ", "Chợ", "chùa", "Chùa", "lăng", "Lăng",
-    "ngân hàng", "Ngân hàng", "Ngân Hàng",
-    "cửa hàng", "Cửa hàng", "Cửa Hàng",
-    "nhà hàng", "Nhà hàng", "Nhà Hàng",
-    "công ty", "Công ty", "Công Ty",
-    "tập đoàn", "Tập đoàn", "Tập Đoàn",
-    "bảo tàng", "Bảo tàng", "Bảo Tàng",
-    "bệnh viện", "Bệnh viện", "Bệnh Viện",
-    "học viện", "Học viện", "Học Viện",
+    "đường", "Đường", "ĐƯỜNG", "duong", "Duong", "DUONG",
+    "phố", "Phố", "PHỐ",
+    "ngõ", "Ngõ", "NGÕ", "ngách", "hẻm", "Hẻm", "HẺM",
+    "quận", "Quận", "QUẬN", "quan", "Quan", "QUAN",
+    "huyện", "Huyện", "HUYỆN", "huyen", "Huyen", "HUYEN",
+    "phường", "Phường", "PHƯỜNG", "phuong", "Phuong", "PHUONG",
+    "xã", "Xã", "XÃ",
+    "tỉnh", "Tỉnh", "TỈNH",
+    "trường", "Trường", "TRƯỜNG", "truong", "Truong", "TRUONG",
+    "THPT", "THCS", "ĐH",
+    "cầu", "Cầu", "CẦU",
+    "chợ", "Chợ", "CHỢ",
+    "chùa", "Chùa", "CHÙA",
+    "lăng", "Lăng", "LĂNG",
+    "ngân hàng", "Ngân hàng", "Ngân Hàng", "NGÂN HÀNG", "ngan hang", "Ngan hang", "Ngan Hang", "NGAN HANG",
+    "cửa hàng", "Cửa hàng", "Cửa Hàng", "CỬA HÀNG", "cua hang", "Cua hang", "Cua Hang", "CUA HANG",
+    "nhà hàng", "Nhà hàng", "Nhà Hàng", "NHÀ HÀNG", "nha hang", "Nha hang", "Nha Hang", "NHA HANG",
+    "công ty", "Công ty", "Công Ty", "CÔNG TY", "cong ty", "Cong ty", "Cong Ty", "CONG TY",
+    "tập đoàn", "Tập đoàn", "Tập Đoàn", "TẬP ĐOÀN", "tap doan", "Tap doan", "Tap Doan", "TAP DOAN",
+    "bảo tàng", "Bảo tàng", "Bảo Tàng", "BẢO TÀNG", "bao tang", "Bao tang", "Bao Tang", "BAO TANG",
+    "bệnh viện", "Bệnh viện", "Bệnh Viện", "BỆNH VIỆN", "benh vien", "Benh vien", "Benh Vien", "BENH VIEN",
+    "học viện", "Học viện", "Học Viện", "HỌC VIỆN", "hoc vien", "Hoc vien", "Hoc Vien", "HOC VIEN",
     "TNHH", "TP.", "Q.", "P.", "BV.", "TX."
+]
+
+# Geo words that also double as Vietnamese middle names when preceded by a surname/middle name
+# (e.g. "Nguyễn Trường Giang", "Nguyen Phuong Anh", "Le Quan Minh", "Tran Duong Hai")
+GEO_MIDDLE_NAME_GUARDS = [
+    "Trường", "TRƯỜNG", "Truong", "TRUONG",
+    "Phuong", "PHUONG",
+    "Quan", "QUAN",
+    "Duong", "DUONG",
 ]
 
 # Phrases ending in "cầu" or "trường" that are NOT bridges/schools (must not inhibit a following person name)
 GEO_INHIBITOR_EXCEPTIONS = [
-    "yêu cầu", "Yêu cầu", "nhu cầu", "Nhu cầu",
-    "toàn cầu", "Toàn cầu", "Toàn Cầu", "địa cầu",
-    "thị trường", "Thị trường", "Thị Trường",
-    "môi trường", "Môi trường", "hội trường", "Hội trường",
-    "công trường", "Công trường", "chiến trường",
+    "yêu cầu", "Yêu cầu", "YÊU CẦU", "nhu cầu", "Nhu cầu", "NHU CẦU",
+    "toàn cầu", "Toàn cầu", "Toàn Cầu", "TOÀN CẦU", "địa cầu",
+    "thị trường", "Thị trường", "Thị Trường", "THỊ TRƯỜNG",
+    "môi trường", "Môi trường", "MÔI TRƯỜNG", "hội trường", "Hội trường",
+    "công trường", "Công trường", "chiến trường", "Chiến trường",
 ]
 
 # Common Vietnamese middle names (used to guard ambiguous static phrases like "Nguyễn Thị Hoàng Mai",
@@ -167,33 +298,55 @@ VN_MIDDLE_NAMES = [
     "Trí", "Bá", "Sỹ", "Sĩ", "Đăng", "Vũ", "Ngân", "Ánh", "Châu", "Trúc",
     "Cẩm", "Thế", "Nhân", "Khải", "Khang", "Linh", "Tú", "An", "Phúc", "Lộc",
     "Tài", "Tâm", "Sơn", "Huy", "Nam", "Vinh", "Hùng", "Dũng", "Cường", "Kiên",
-    "Long", "Quân", "Tùng", "Phong", "Thịnh", "Thắng", "Khôi", "Khoa", "Toàn", "Đạt"
+    "Long", "Quân", "Tùng", "Phong", "Thịnh", "Thắng", "Khôi", "Khoa", "Toàn", "Đạt",
+    "Thất", "Nữ", "Phước",
 ]
 
 # Single-letter accented Vietnamese given names (e.g. "Nguyễn Thị Như Ý", "chị Ý", "Nguyễn Á")
 VN_SINGLE_NAME_CHARS = "ÝÁÍÚÊÔƠƯ"
 
 # Static non-person capitalized phrases to mark .safe before name detection
-# Note: "Hoàng Long" removed (common person name; "công ty Hoàng Long" is handled by GEO_ORG_INHIBITORS)
+# Note: All entries except "Hồ Chí Minh" automatically skip .safe when preceded by a surname/honorific
+# (so "Trần Hải Phòng", "Nguyễn Hà Nội", "Lê Đà Nẵng", "Nguyễn Việt Nam" are masked as person names,
+# while "tại Hải Phòng", "TP. Hồ Chí Minh", "Hà Nội", "Minh Bạch" stay safe!).
 STATIC_SAFE_PHRASES = [
     "Hồ Chí Minh", "Hà Nội", "Việt Nam", "Hoàng Mai", "Đà Nẵng",
     "Hải Phòng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Hòa Bình",
     "Hòa Phát", "Bạch Mai", "Giải Phóng", "Chương Dương",
     "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Công Khai",
     "Bảo Mật", "Tài Chính", "Công Nghệ", "Thông Tin", "Cộng Hòa",
-    "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng"
+    "Độc Lập", "Hạnh Phúc", "Chính Phủ", "Quốc Hội", "Ngân Hàng",
+    # Additional provinces/regions that start with extended surnames (Hà, Thái, Cao, Lâm, Ninh, Châu...)
+    "Hà Giang", "Hà Tĩnh", "Hà Nam", "Hà Đông", "Hà Tiên",
+    "Thái Bình", "Thái Nguyên", "Cao Bằng", "Lâm Đồng", "Ninh Bình", "Ninh Thuận",
+    "Châu Âu", "Châu Á", "Châu Mỹ", "Châu Phi", "Thanh Hóa", "Bình Định", "Bình Thuận",
 ]
 
-# Static phrases that double as real Vietnamese names when preceded by an honorific, surname, or middle name
+# Static phrases that double as real Vietnamese names after honorific, surname, OR middle name
 AMBIGUOUS_PERSON_STATIC_PHRASES = {
     "Hoàng Mai", "Hòa Bình", "Bình Dương", "Hòa Phát", "Bạch Mai",
-    "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Hạnh Phúc"
+    "Minh Bạch", "Bình Thường", "An Toàn", "Thành Công", "Hạnh Phúc",
+    "Hải Phòng", "Cần Thơ", "Đồng Nai", "Thái Bình", "Thái Nguyên",
+    "Thanh Hóa", "Bình Định", "Bình Thuận", "Hà Giang", "Hà Nam",
+    "Ninh Bình", "Lâm Đồng", "Cao Bằng",
 }
 
-# Static phrases that only become person names immediately after a surname or honorific (e.g. "Nguyễn Việt Nam")
-SURNAME_ONLY_STATIC_PHRASES = {
-    "Việt Nam",
-}
+# Phrases that are ALWAYS preserved safe even without preceding geo prefix
+ALWAYS_SAFE_PHRASES = {"Hồ Chí Minh"}
+
+# ALL CAPS non-name labels & Vietnamese function words that must stop ALL CAPS name propagation
+CAPS_STOPWORDS = [
+    "SĐT", "SDT", "CCCD", "CMND", "STK", "EMAIL", "TẠI", "TAI", "VÀ", "CỦA", "CUA",
+    "CHO", "VỚI", "VOI", "LÀ", "ĐÃ", "ĐANG", "SỐNG", "GẦN", "Ở", "TỪ", "ĐẾN",
+    "KHÔNG", "ĐƯỢC", "TRONG", "KHI", "VỪA", "MÃ", "SỐ", "NGÀY", "GỌI", "THẺ",
+    "XE", "ĐƠN", "HÓA", "HỢP", "TP.", "VCB", "BIDV", "ACB", "THPT", "THCS",
+    "TNHH", "VND", "VNĐ", "USD", "PDF", "SKU", "VIP",
+]
+CAPS_STOP_PHRASES = [
+    "LIÊN HỆ", "ĐỊA CHỈ", "KHÁCH HÀNG", "LÀM VIỆC", "HỌC TẠI", "CHUYỂN KHOẢN",
+    "ĐĂNG KÝ", "XÁC NHẬN", "NGÂN HÀNG", "CÔNG TY", "BỆNH VIỆN", "TẬP ĐOÀN",
+    "CỬA HÀNG", "NHÀ HÀNG", "BÁC SĨ",
+]
 
 # Positive honorifics before 1-2 syllable given names (lowercase & Title Case)
 HONORIFIC_PREFIXES = [
@@ -201,24 +354,29 @@ HONORIFIC_PREFIXES = [
     "em", "Em", "chú", "cô", "bác", "BS.", "TS."
 ]
 
+# Unambiguous ALL CAPS Vietnamese honorifics
+CAPS_HONORIFIC_PREFIXES = [
+    "CHỊ", "ÔNG", "BÀ", "CHÚ", "BS.", "TS."
+]
+
 # Non-PII number prefixes that inhibit CCCD/Phone/Card detection
 # Use explicit multi-word phrases for "đơn" so "Hủy đơn 0987.654.321" still masks the phone number,
 # and include "số" variants like "Hóa đơn số 079094012839"!
 NON_PII_NUM_PREFIXES = [
-    "mã đơn số", "Mã đơn số", "mã đơn", "Mã đơn", "Mã Đơn",
-    "vận đơn số", "Vận đơn số", "vận đơn", "Vận đơn", "Vận Đơn",
-    "hóa đơn số", "Hóa đơn số", "Hóa Đơn số", "Hóa Đơn Số",
-    "hóa đơn", "Hóa đơn", "Hóa Đơn",
-    "số đơn", "Số đơn", "Số Đơn",
-    "đơn hàng số", "Đơn hàng số", "đơn hàng", "Đơn hàng", "Đơn Hàng",
-    "hợp đồng số", "Hợp đồng số", "biên lai số", "Biên lai số",
+    "mã đơn số", "Mã đơn số", "MÃ ĐƠN SỐ", "mã đơn", "Mã đơn", "Mã Đơn", "MÃ ĐƠN", "Ma don",
+    "vận đơn số", "Vận đơn số", "vận đơn", "Vận đơn", "Vận Đơn", "VẬN ĐƠN",
+    "hóa đơn số", "Hóa đơn số", "Hóa Đơn số", "Hóa Đơn Số", "HÓA ĐƠN SỐ", "Hoa don so",
+    "hóa đơn", "Hóa đơn", "Hóa Đơn", "HÓA ĐƠN",
+    "số đơn", "Số đơn", "Số Đơn", "SỐ ĐƠN",
+    "đơn hàng số", "Đơn hàng số", "đơn hàng", "Đơn hàng", "Đơn Hàng", "ĐƠN HÀNG", "Don hang",
+    "hợp đồng số", "Hợp đồng số", "HỢP ĐỒNG SỐ", "biên lai số", "Biên lai số",
     "chứng từ số", "Chứng từ số",
     "SKU", "GD", "lô", "mã", "Mã"
 ]
 
 # Order-like prefixes that may also precede a customer's 10-digit mobile phone ("Đơn hàng: 0987654321")
 ORDER_MOBILE_GUARD_PREFIXES = {
-    "đơn hàng", "Đơn hàng", "Đơn Hàng",
+    "đơn hàng", "Đơn hàng", "Đơn Hàng", "ĐƠN HÀNG", "Don hang",
 }
 
 # Bank account prefixes
@@ -246,6 +404,10 @@ SPOOF_WORD_MAP = {
     "Lê": "Vũ", "Vũ": "Đỗ", "Đỗ": "Hồ", "Hồ": "Lý", "Lý": "Võ", "Võ": "Tạ", "Tạ": "Lê",
     "Ngô": "Bùi", "Bùi": "Đào", "Đào": "Mai", "Mai": "Cao", "Cao": "Lâm", "Lâm": "Lưu", "Lưu": "Chu", "Chu": "Ngô",
     "Thái": "Châu", "Châu": "Tống", "Tống": "Kiều", "Kiều": "Thái",
+    # Extended surnames (exact length match)
+    "Tôn": "Bùi", "Mạc": "Cao", "Đàm": "Lâm", "Nông": "Đinh", "Doãn": "Phan",
+    "Diệp": "Đặng", "Bành": "Trần", "Nhâm": "Đoàn", "Thạch": "Huỳnh", "Khuất": "Dương",
+    "Khổng": "Lương", "Hứa": "Lưu", "Tô": "Vũ",
     # Common middle & given names (exact length match)
     "Văn": "Đức", "Đức": "Bảo", "Bảo": "Hải", "Hải": "Huy", "Huy": "Đạt", "Đạt": "Nam", "Nam": "Sơn", "Sơn": "Văn",
     "Thị": "Thu", "Thu": "Kim", "Kim": "Lan", "Lan": "Hoa", "Hoa": "Chi", "Chi": "Nhi", "Nhi": "Thị",
@@ -256,6 +418,7 @@ SPOOF_WORD_MAP = {
     "Bình": "Quân", "Quân": "Việt", "Việt": "Vinh", "Vinh": "Phúc", "Phúc": "Mạnh", "Mạnh": "Toàn", "Toàn": "Bình",
     "Quốc": "Công", "Công": "Đình", "Đình": "Nhật", "Nhật": "Xuân", "Xuân": "Tiến", "Tiến": "Thái", "Thái": "Quốc",
     "Trãi": "Khải", "Khải": "Tùng", "Tùng": "Phát", "Phát": "Nhân", "Nhân": "Sang", "Sang": "Trãi",
+    "Thất": "Khải", "Phòng": "Thành",
     "Thủy": "Uyên", "Uyên": "Tiên", "Tiên": "Trâm", "Trâm": "Hạnh", "Hạnh": "Thủy",
     "Quang": "Thanh", "Thanh": "Khánh", "Khánh": "Thành", "Thành": "Trọng", "Trọng": "Trung", "Trung": "Phong", "Phong": "Quang",
     "Hương": "Trang", "Trang": "Quỳnh", "Quỳnh": "Tuyết", "Tuyết": "Hương",
@@ -478,7 +641,7 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     mask_g = ensure_mask_glyph(font)
     cmap = font.getBestCmap()
     space_gs = list(dict.fromkeys([cmap[0x20], cmap.get(0xA0, cmap[0x20])]))
-    space_g = "@SPACE"
+    space_g = "@SPACE_ANY"
     at_g = cmap[ord("@")]
     dot_g = cmap[ord(".")]
     dash_g = cmap[ord("-")]
@@ -502,12 +665,17 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     #    - .pii_num     : underlined digits (masked in ss01, digit-shifted in ss02)
     #    - .pii_num_hd  : underlined prefix digits (masked in ss01, preserved in ss02!)
     #    - .pii_email   : underlined email chars (masked in ss01, spoofed in ss02)
+    #    - space.*      : temporary zero-contour context-carrying spaces (normalized back before output)
     vn_upper_gs = [cmap[ord(c)] for c in VN_UPPER]
     vn_lower_gs = [cmap[ord(c)] for c in VN_LOWER]
     vn_all_gs = vn_upper_gs + vn_lower_gs
     digit_gs = [cmap[ord(c)] for c in DIGITS]
     email_gs = [cmap[ord(c)] for c in EMAIL_LOCAL_CHARS]
 
+    space_tag_suffixes = ("role", "sur", "mid", "vnext", "vnext_caps")
+    for sp in space_gs:
+        for suf in space_tag_suffixes:
+            ensure_glyph(sp, f"{sp}.{suf}", add_bar=False)
     for g in vn_upper_gs:
         ensure_glyph(g, f"{g}.safe", add_bar=False)
     for g in digit_gs:
@@ -519,10 +687,67 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     for g in email_gs + [at_g]:
         ensure_glyph(g, f"{g}.pii_email", add_bar=True)
 
+    # Canonicalize GIDs 0..K in contiguous class planes so:
+    #   1. Every GSUB class (@SPACE_ANY, @VN_UPPER, @VN_LOWER, @VN_ALL, @DIGIT, @ALL_PII, ...) compresses
+    #      to a single 10-byte OpenType Format 2 Coverage RangeRecord (3x smaller TTF & faster compile!).
+    #   2. Compiled raw binary GSUB bytes are bit-for-bit identical across all weights & families in the same group.
+    for tbl_tag in ("glyf", "hmtx", "cmap", "post", "GPOS", "kern", "vmtx", "hdmx", "LTSH"):
+        if tbl_tag in font:
+            _ = font[tbl_tag]
+    # Expand all composite glyphs BEFORE changing GID order so component GIDs resolve to glyph names!
+    glyf_tbl = font["glyf"]
+    for gname in font.getGlyphOrder():
+        glyf_tbl[gname].expand(glyf_tbl)
+    ordered_planes = [
+        [".notdef"],
+        space_gs,
+        [f"{sp}.{suf}" for suf in space_tag_suffixes for sp in space_gs],
+        vn_upper_gs,
+        vn_lower_gs,
+        digit_gs,
+        sorted(set(cmap.values())),
+        [f"{g}.safe" for g in vn_upper_gs],
+        [f"{g}.safe_num" for g in digit_gs],
+        [f"{g}.pii_num" for g in digit_gs],
+        [f"{g}.pii_num_hd" for g in digit_gs],
+        [f"{g}.pii_name" for g in vn_upper_gs],
+        [f"{g}.pii_name" for g in vn_lower_gs],
+        [f"{g}.pii_email" for g in email_gs + [at_g]],
+    ]
+    seen_canon = set()
+    canon_list = []
+    for plane in ordered_planes:
+        for g in plane:
+            if g not in seen_canon and g in existing:
+                seen_canon.add(g)
+                canon_list.append(g)
+    canonical_prefix = tuple(canon_list)
+    extra_glyphs = [g for g in glyph_order if g not in seen_canon]
+    glyph_order = list(canonical_prefix) + extra_glyphs
     font.setGlyphOrder(glyph_order)
-    print(f"Total glyphs after creating tagged planes: {len(glyph_order)}")
 
-    # 3. Generate Adobe OpenType Feature (.fea) code implementing the 5-phase Vietnamese PII pipeline
+    # Re-sort GPOS kerning Coverage/PairSet tables to match new GID order (eliminates unsorted Coverage warnings)
+    if "GPOS" in font and getattr(font["GPOS"].table, "LookupList", None):
+        gid_of = font.getGlyphID
+        for lk in font["GPOS"].table.LookupList.Lookup:
+            for st in lk.SubTable:
+                ext = st.ExtSubTable if lk.LookupType == 9 else st
+                cov = getattr(ext, "Coverage", None)
+                if cov is None or not getattr(cov, "glyphs", None):
+                    continue
+                order_idx = sorted(range(len(cov.glyphs)), key=lambda i: gid_of(cov.glyphs[i]))
+                cov.glyphs = [cov.glyphs[i] for i in order_idx]
+                if hasattr(ext, "PairSet") and ext.PairSet and len(ext.PairSet) == len(order_idx):
+                    ext.PairSet = [ext.PairSet[i] for i in order_idx]
+                    for ps in ext.PairSet:
+                        if ps and getattr(ps, "PairValueRecord", None):
+                            ps.PairValueRecord.sort(key=lambda r: gid_of(r.SecondGlyph))
+                elif hasattr(ext, "Value") and isinstance(ext.Value, list) and len(ext.Value) == len(order_idx):
+                    ext.Value = [ext.Value[i] for i in order_idx]
+
+    print(f"Total glyphs after creating tagged planes: {len(glyph_order)}", flush=True)
+
+    # 3. Generate Adobe OpenType Feature (.fea) code implementing the Vietnamese PII pipeline
     fea = []
     fea.append("languagesystem DFLT dflt;")
     fea.append("languagesystem latn dflt;")
@@ -531,6 +756,12 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
 
     # Glyph Classes
     fea.append(f"@SPACE = [{' '.join(space_gs)}];")
+    fea.append(f"@SPACE_ROLE = [{' '.join(sp + '.role' for sp in space_gs)}];")
+    fea.append(f"@SPACE_SUR = [{' '.join(sp + '.sur' for sp in space_gs)}];")
+    fea.append(f"@SPACE_MID = [{' '.join(sp + '.mid' for sp in space_gs)}];")
+    fea.append(f"@SPACE_VNEXT = [{' '.join(sp + '.vnext' for sp in space_gs)}];")
+    fea.append(f"@SPACE_VNEXT_CAPS = [{' '.join(sp + '.vnext_caps' for sp in space_gs)}];")
+    fea.append("@SPACE_ANY = [@SPACE @SPACE_ROLE @SPACE_SUR @SPACE_MID @SPACE_VNEXT @SPACE_VNEXT_CAPS];")
     fea.append(f"@VN_UPPER = [{' '.join(vn_upper_gs)}];")
     fea.append(f"@VN_SINGLE_NAME = [{' '.join(cmap[ord(c)] for c in VN_SINGLE_NAME_CHARS)}];")
     fea.append(f"@VN_UPPER_SAFE = [{' '.join(g + '.safe' for g in vn_upper_gs)}];")
@@ -554,6 +785,19 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     fea.append("")
 
     # Helper single-substitution lookups invoked by contextual lookups
+    fea.append("lookup ToRoleSpace { sub @SPACE by @SPACE_ROLE; } ToRoleSpace;")
+    fea.append("lookup ToSurSpace  { sub @SPACE by @SPACE_SUR; } ToSurSpace;")
+    fea.append("lookup ToMidSpace  { sub @SPACE by @SPACE_MID; } ToMidSpace;")
+    vnext_rules = " ".join(
+        f"sub {sp} by {sp}.vnext; sub {sp}.role by {sp}.vnext; sub {sp}.sur by {sp}.vnext; sub {sp}.mid by {sp}.vnext;"
+        for sp in space_gs
+    )
+    vnext_caps_rules = " ".join(
+        f"sub {sp} by {sp}.vnext_caps; sub {sp}.role by {sp}.vnext_caps; sub {sp}.sur by {sp}.vnext_caps; sub {sp}.mid by {sp}.vnext_caps;"
+        for sp in space_gs
+    )
+    fea.append(f"lookup ToVNextSpace     {{ {vnext_rules} }} ToVNextSpace;")
+    fea.append(f"lookup ToVNextCapsSpace {{ {vnext_caps_rules} }} ToVNextCapsSpace;")
     fea.append("lookup ToSafeUpper { sub @VN_UPPER by @VN_UPPER_SAFE; } ToSafeUpper;")
     fea.append("lookup ToSafeNum   { sub @DIGIT by @DIGIT_SAFE; } ToSafeNum;")
     fea.append("lookup ToPiiName   { sub @VN_ALL by @VN_ALL_PII; } ToPiiName;")
@@ -567,48 +811,123 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     # =========================================================================
     fea.append("feature calt {")
 
+    def keyed_space_rule(word, space_lookup):
+        """Build a chain-context rule keyed on the word's first letter (not @SPACE) for O(1) bucket dispatch."""
+        parts = []
+        for ch in word:
+            parts.append(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'")
+        parts.append(f"@SPACE' lookup {space_lookup}")
+        return " ".join(parts)
+
+    def needs_left_boundary(word):
+        """Only ALL CAPS or pure ASCII words can appear as suffixes inside longer words (e.g. ORPHAN, BINGO)."""
+        return word.isupper() or word.isascii()
+
+    # --- Phase 0: Tag context-carrying spaces (Role prefixes, Surnames/Honorifics, Middle names) ---
+    fea.append("  lookup MarkRoleSpace {")
+    for role in dict.fromkeys(PERSON_ROLE_PREFIXES):
+        if needs_left_boundary(role):
+            ign = " ".join(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'" for ch in role)
+            fea.append(f"    ignore sub @VN_ALL {ign} @SPACE';")
+        fea.append(f"    sub {keyed_space_rule(role, 'ToRoleSpace')};")
+    fea.append("  } MarkRoleSpace;")
+
+    sur_lead_words = list(dict.fromkeys(
+        HONORIFIC_PREFIXES
+        + CAPS_HONORIFIC_PREFIXES
+        + VN_SURNAMES
+        + [s.upper() for s in VN_SURNAMES]
+        + ASCII_SURNAMES_DISTINCT
+        + [s.upper() for s in ASCII_SURNAMES_DISTINCT]
+        + ASCII_SURNAMES_GUARDED
+        + [s.upper() for s in ASCII_SURNAMES_GUARDED]
+    ))
+    sur_lead_set = set(sur_lead_words)
+    core_mid_names = VN_MIDDLE_NAMES[:35] + ["Hà", "Hòa", "Thành", "Tiến", "Mạnh", "Đại", "Thất"]
+    mid_lead_words = list(dict.fromkeys(
+        w for w in (
+            VN_MIDDLE_NAMES
+            + [m.upper() for m in core_mid_names]
+            + [strip_vn_accents(m) for m in core_mid_names]
+            + [strip_vn_accents(m).upper() for m in core_mid_names]
+        )
+        if w not in sur_lead_set
+    ))
+    fea.append("  lookup MarkPersonLeadSpace {")
+    for w in sur_lead_words:
+        if needs_left_boundary(w):
+            ign = " ".join(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'" for ch in w)
+            fea.append(f"    ignore sub @VN_ALL {ign} @SPACE';")
+        fea.append(f"    sub {keyed_space_rule(w, 'ToSurSpace')};")
+    for w in mid_lead_words:
+        if needs_left_boundary(w):
+            ign = " ".join(f"{space_g}'" if ch == " " else f"{cmap[ord(ch)]}'" for ch in w)
+            fea.append(f"    ignore sub @VN_ALL {ign} @SPACE';")
+        fea.append(f"    sub {keyed_space_rule(w, 'ToMidSpace')};")
+    fea.append("  } MarkPersonLeadSpace;")
+
     # --- Phase 1a: Negative Context Inhibition (Geo/Org prefixes -> .safe) ---
-    person_lead_prefixes = list(dict.fromkeys(HONORIFIC_PREFIXES + VN_SURNAMES + VN_MIDDLE_NAMES))
     fea.append("  lookup InhibitGeoOrg1 {")
     for exc in GEO_INHIBITOR_EXCEPTIONS:
-        fea.append(f"    ignore sub {gname_seq(cmap, exc)} {space_g} @VN_UPPER';")
-    # "Trường" is a very common Vietnamese middle/given name ("Nguyễn Trường Giang", "Trần Trường Sơn")
-    truong_seq = gname_seq(cmap, "Trường")
-    for pref in person_lead_prefixes:
-        fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {truong_seq} {space_g} @VN_UPPER';")
-    for kw in GEO_ORG_INHIBITORS:
-        seq = gname_seq(cmap, kw)
+        fea.append(f"    ignore sub {gname_seq(cmap, exc, space_tok=space_g)} {space_g} @VN_UPPER';")
+    # Person-role + org keyword ("Chủ cửa hàng Lê Thị Hoa", "Giám đốc công ty Nguyễn Văn An") -> do NOT inhibit!
+    for org_kw in dict.fromkeys(ROLE_EXEMPT_ORG_KEYWORDS):
+        fea.append(f"    ignore sub @SPACE_ROLE {gname_seq(cmap, org_kw, space_tok=space_g)} {space_g} @VN_UPPER';")
+    # Unaccented "Chu cua hang" / "CHU CUA HANG" (kept separate from PERSON_ROLE_PREFIXES so surname "Chu" keeps @SPACE_SUR!)
+    for chu_org in ("Chu cua hang", "Chu nha hang", "Chu cong ty", "Chu tap doan", "CHU CUA HANG", "CHU NHA HANG", "CHU CONG TY"):
+        fea.append(f"    ignore sub {gname_seq(cmap, chu_org, space_tok=space_g)} {space_g} @VN_UPPER';")
+    # Geo words that also double as common Vietnamese middle names ("Nguyễn Trường Giang", "Nguyen Phuong Anh")
+    for gm in GEO_MIDDLE_NAME_GUARDS:
+        fea.append(f"    ignore sub [@SPACE_SUR @SPACE_MID] {gname_seq(cmap, gm, space_tok=space_g)} {space_g} @VN_UPPER';")
+    for kw in dict.fromkeys(GEO_ORG_INHIBITORS):
+        seq = gname_seq(cmap, kw, space_tok=space_g)
+        if needs_left_boundary(kw):
+            fea.append(f"    ignore sub @VN_ALL {seq} {space_g} @VN_UPPER';")
         fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToSafeUpper;")
     fea.append("  } InhibitGeoOrg1;")
 
-    # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Minh Bạch"...) -> mark first capital .safe
-    # Skip inhibition when preceded by an honorific, surname, or middle name ("Nguyễn Thị Hoàng Mai", "Phạm Thị Hạnh Phúc")
+    # Static non-person phrases ("Hồ Chí Minh", "Hà Nội", "Hải Phòng", "Minh Bạch"...) in Title, ALL CAPS, and ASCII forms
+    # All phrases except "Hồ Chí Minh" skip .safe when preceded by a surname/honorific (or middle name for ambiguous ones),
+    # so "Trần Hải Phòng", "Nguyễn Hà Nội", "Nguyễn Thị Hoàng Mai", "TRẦN HẢI PHÒNG", "Tran Hai Phong" ARE detected!
     fea.append("  lookup InhibitStaticPhrases {")
-    for phrase in STATIC_SAFE_PHRASES:
-        words = phrase.split(" ")
-        parts = []
-        ign_parts = []
-        for wi, w in enumerate(words):
-            for ci, ch in enumerate(w):
-                g = cmap[ord(ch)]
-                if wi == 0 and ci == 0 and ch in VN_UPPER:
-                    parts.append(f"{g}' lookup ToSafeUpper")
-                    ign_parts.append(f"{g}'")
-                else:
-                    parts.append(g)
-                    ign_parts.append(g)
-            if wi < len(words) - 1:
-                parts.append(space_g)
-                ign_parts.append(space_g)
-        if phrase in AMBIGUOUS_PERSON_STATIC_PHRASES:
+    seen_static = set()
+    for base_phrase in STATIC_SAFE_PHRASES:
+        variants_p = [
+            base_phrase,
+            base_phrase.upper(),
+            strip_vn_accents(base_phrase),
+            strip_vn_accents(base_phrase).upper(),
+        ]
+        for phrase in variants_p:
+            if phrase in seen_static:
+                continue
+            seen_static.add(phrase)
+            words = phrase.split(" ")
+            parts = []
+            ign_parts = []
+            for wi, w in enumerate(words):
+                for ci, ch in enumerate(w):
+                    g = cmap[ord(ch)]
+                    if wi == 0 and ci == 0 and ch in VN_UPPER:
+                        parts.append(f"{g}' lookup ToSafeUpper")
+                        ign_parts.append(f"{g}'")
+                    else:
+                        parts.append(g)
+                        ign_parts.append(g)
+                if wi < len(words) - 1:
+                    parts.append(space_g)
+                    ign_parts.append(space_g)
             ign_seq = " ".join(ign_parts)
-            for pref in person_lead_prefixes:
-                fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
-        elif phrase in SURNAME_ONLY_STATIC_PHRASES:
-            ign_seq = " ".join(ign_parts)
-            for pref in list(dict.fromkeys(HONORIFIC_PREFIXES + VN_SURNAMES)):
-                fea.append(f"    ignore sub {gname_seq(cmap, pref)} {space_g} {ign_seq};")
-        fea.append(f"    sub {' '.join(parts)};")
+            if needs_left_boundary(phrase):
+                fea.append(f"    ignore sub @VN_ALL {ign_seq};")
+            if base_phrase == "Châu Mỹ":
+                # Keep 2-word continent "Châu Mỹ" safe, but never inhibit 3-syllable person names like "Châu Mỹ An" / "Châu Mỹ Linh"!
+                fea.append(f"    ignore sub {ign_seq} {space_g} @VN_UPPER;")
+            if base_phrase in AMBIGUOUS_PERSON_STATIC_PHRASES:
+                fea.append(f"    ignore sub [@SPACE_SUR @SPACE_MID] {ign_seq};")
+            elif base_phrase not in ALWAYS_SAFE_PHRASES:
+                fea.append(f"    ignore sub @SPACE_SUR {ign_seq};")
+            fea.append(f"    sub {' '.join(parts)};")
     fea.append("  } InhibitStaticPhrases;")
 
     # Propagate .safe across multi-word street/org/static phrases (including ALL CAPS acronyms like THPT, THCS, TNHH)
@@ -625,13 +944,13 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     g0 = cmap[ord("0")]
     colon_g = cmap[ord(":")]
     fea.append("  lookup InhibitNonPiiNum {")
-    # Global formatted-phone exemptions (4-3-3 and 3-3-4 with dot/dash/space)
+    # Global formatted-phone exemptions (4-3-3 and 3-3-4 with dot/dash/space; NOT 12-digit grouped CCCD!)
     fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT;")
     fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT;")
     fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @DIGIT;")
     fea.append(f"    ignore sub {g0}' @MOBILE_AFTER_84 @DIGIT {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT @DIGIT;")
     for kw in NON_PII_NUM_PREFIXES:
-        seq = gname_seq(cmap, kw)
+        seq = gname_seq(cmap, kw, space_tok=space_g)
         if kw in ORDER_MOBILE_GUARD_PREFIXES:
             # 11+ digit order IDs starting with 0[35789] -> safe; 10-digit contiguous mobile -> do NOT inhibit
             d9 = " ".join(["@DIGIT"] * 9)
@@ -685,8 +1004,10 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
 
     # --- Phase 4: Vietnamese Phone Numbers (mobile 03x/05x/07x/08x/09x, +84, landline (024)/(028)) ---
     fea.append("  lookup DetectPhone {")
+    d2 = " ".join(["@DIGIT' lookup ToPiiNum"] * 2)
     d3 = " ".join(["@DIGIT' lookup ToPiiNum"] * 3)
     d4 = " ".join(["@DIGIT' lookup ToPiiNum"] * 4)
+    d6 = " ".join(["@DIGIT' lookup ToPiiNum"] * 6)
     d7 = " ".join(["@DIGIT' lookup ToPiiNum"] * 7)
 
     # +84 formats
@@ -702,36 +1023,60 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         fea.append(f"    sub {lparen_g} {g0}' lookup ToPiiNumHd {g2}' lookup ToPiiNumHd {ga}' lookup ToPiiNumHd {rparen_g}' {space_g}' {d4} @SEP_PHONE' {d4};")
         fea.append(f"    sub {lparen_g} {g0}' lookup ToPiiNumHd {g2}' lookup ToPiiNumHd {ga}' lookup ToPiiNumHd {rparen_g}' {space_g}' {d4} {space_g}' {d4};")
 
-    # All 36 official Vietnam mobile prefixes
+    # All 36 official Vietnam mobile prefixes (with guards so 12-digit grouped CCCDs like 079 094 012839 aren't eaten)
     for pre in VN_PHONE_PREFIXES:
         p_hd = " ".join(f"{cmap[ord(c)]}' lookup ToPiiNumHd" for c in pre)
         p_ign = f"{cmap[ord(pre[0])]}' {cmap[ord(pre[1])]} {cmap[ord(pre[2])]}"
         # 4-3-3 dot/dash: 0987.654.321
+        fea.append(f"    ignore sub {p_ign} @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @DIGIT_ANY;")
         fea.append(f"    sub {p_hd} @DIGIT' lookup ToPiiNum @SEP_PHONE' {d3} @SEP_PHONE' {d3};")
         # 4-3-3 space: 0987 654 321
+        fea.append(f"    ignore sub {p_ign} @DIGIT {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT @DIGIT_ANY;")
         fea.append(f"    sub {p_hd} @DIGIT' lookup ToPiiNum {space_g}' {d3} {space_g}' {d3};")
         # 3-3-4 dot/dash: 098-765-4321
+        fea.append(f"    ignore sub {p_ign} @SEP_PHONE @DIGIT @DIGIT @DIGIT @SEP_PHONE @DIGIT @DIGIT @DIGIT @DIGIT @DIGIT_ANY;")
         fea.append(f"    sub {p_hd} @SEP_PHONE' {d3} @SEP_PHONE' {d4};")
         # 3-3-4 space: 098 765 4321
+        fea.append(f"    ignore sub {p_ign} {space_g} @DIGIT @DIGIT @DIGIT {space_g} @DIGIT @DIGIT @DIGIT @DIGIT @DIGIT_ANY;")
         fea.append(f"    sub {p_hd} {space_g}' {d3} {space_g}' {d4};")
         # 10 contiguous digits (must NOT be followed by another digit — avoids eating 12-digit CCCD like 079094012839!)
         fea.append(f"    ignore sub {p_ign} {' '.join(['@DIGIT']*7)} @DIGIT_ANY;")
         fea.append(f"    sub {p_hd} {d7};")
     fea.append("  } DetectPhone;")
 
-    # --- Phase 5: Vietnamese CCCD (12 digits: 0[0-9][0-9][0-5] + 8 digits) ---
+    # --- Phase 5: Vietnamese CCCD (12 digits: contiguous AND grouped 3-3-3-3, 3-3-6, 4-4-4, 6-6 with space/dot/dash) ---
     fea.append("  lookup DetectCCCD {")
     d8 = " ".join(["@DIGIT' lookup ToPiiNum"] * 8)
+    cccd_hd3 = f"{g0}' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd"
+    cccd_hd4 = f"{cccd_hd3} @PROV_CENTURY' lookup ToPiiNumHd"
+    # 3-3-3-3 space / sep: 079 094 012 839 | 079-094-012-839 | 079.094.012.839
+    for sep_tok in (space_g, "@SEP_PHONE"):
+        fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT {sep_tok} @PROV_CENTURY @DIGIT @DIGIT {sep_tok} @DIGIT @DIGIT @DIGIT {sep_tok} @DIGIT @DIGIT @DIGIT;")
+        fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT {sep_tok} @PROV_CENTURY @DIGIT @DIGIT {sep_tok} @DIGIT @DIGIT @DIGIT {sep_tok} @DIGIT @DIGIT @DIGIT @DIGIT_ANY;")
+        fea.append(f"    sub {cccd_hd3} {sep_tok}' @PROV_CENTURY' lookup ToPiiNumHd {d2} {sep_tok}' {d3} {sep_tok}' {d3};")
+        # 3-3-6 space / sep: 079 094 012839
+        fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT {sep_tok} @PROV_CENTURY @DIGIT @DIGIT {sep_tok} {' '.join(['@DIGIT']*6)};")
+        fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT {sep_tok} @PROV_CENTURY @DIGIT @DIGIT {sep_tok} {' '.join(['@DIGIT']*6)} @DIGIT_ANY;")
+        fea.append(f"    sub {cccd_hd3} {sep_tok}' @PROV_CENTURY' lookup ToPiiNumHd {d2} {sep_tok}' {d6};")
+        # 4-4-4 space / sep: 0790 9401 2839
+        fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT @PROV_CENTURY {sep_tok} {' '.join(['@DIGIT']*4)} {sep_tok} {' '.join(['@DIGIT']*4)};")
+        fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT @PROV_CENTURY {sep_tok} {' '.join(['@DIGIT']*4)} {sep_tok} {' '.join(['@DIGIT']*4)} @DIGIT_ANY;")
+        fea.append(f"    sub {cccd_hd4} {sep_tok}' {d4} {sep_tok}' {d4};")
+        # 6-6 space / sep: 079094 012839
+        fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT @PROV_CENTURY @DIGIT @DIGIT {sep_tok} {' '.join(['@DIGIT']*6)};")
+        fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT @PROV_CENTURY @DIGIT @DIGIT {sep_tok} {' '.join(['@DIGIT']*6)} @DIGIT_ANY;")
+        fea.append(f"    sub {cccd_hd4} {d2} {sep_tok}' {d6};")
+    # 12 contiguous digits: 079094012839
     fea.append(f"    ignore sub @DIGIT_ANY {g0}' @DIGIT @DIGIT @PROV_CENTURY {' '.join(['@DIGIT']*8)};")
     fea.append(f"    ignore sub {g0}' @DIGIT @DIGIT @PROV_CENTURY {' '.join(['@DIGIT']*8)} @DIGIT_ANY;")
-    fea.append(f"    sub {g0}' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd @PROV_CENTURY' lookup ToPiiNumHd {d8};")
+    fea.append(f"    sub {cccd_hd4} {d8};")
     fea.append("  } DetectCCCD;")
 
     # --- Phase 6: Vietnamese Bank Account (8-16 digits after STK / Bank keyword) ---
     fea.append("  lookup DetectBankSeed {")
     d6_plain = " ".join(["@DIGIT' lookup ToPiiNum"] * 6)
     for kw in BANK_PREFIXES:
-        seq = gname_seq(cmap, kw)
+        seq = gname_seq(cmap, kw, space_tok=space_g)
         fea.append(f"    sub {seq} {space_g} @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd {d6_plain};")
         fea.append(f"    sub {seq} {cmap[ord(':')]} {space_g} @DIGIT' lookup ToPiiNumHd @DIGIT' lookup ToPiiNumHd {d6_plain};")
     fea.append("  } DetectBankSeed;")
@@ -748,55 +1093,152 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
     fea.append(f"    sub {g_nz} @DIGIT {g_az} {dash_g} {d4} @DIGIT' lookup ToPiiNum;")
     fea.append("  } DetectPlate;")
 
-    # --- Phase 8: Vietnamese Full Names (40 Surnames + 1..3 Capitalized Syllables + Single-letter Ý/Á + Honorifics) ---
+    # --- Phase 7b: ALL CAPS non-name labels & stopwords (runs AFTER DetectBankSeed & InhibitGeoOrgProp!) ---
+    # Marking first letter .safe here stops ALL CAPS name propagation at labels ("SĐT", "CCCD", "TẠI", "VÀ", "STK", "VCB")
+    # without breaking DetectBankSeed ("STK VCB 001100...") or propagating .safe into "CHỦ CỬA HÀNG LÊ THỊ HOA".
+    fea.append("  lookup InhibitCapsStopwords {")
+    for phrase in CAPS_STOP_PHRASES:
+        words = phrase.split(" ")
+        parts = []
+        ign_parts = []
+        for wi, w in enumerate(words):
+            for ci, ch in enumerate(w):
+                g = cmap[ord(ch)]
+                if wi == 0 and ci == 0 and ch in VN_UPPER:
+                    parts.append(f"{g}' lookup ToSafeUpper")
+                    ign_parts.append(f"{g}'")
+                else:
+                    parts.append(g)
+                    ign_parts.append(g)
+            if wi < len(words) - 1:
+                parts.append(space_g)
+                ign_parts.append(space_g)
+        ign_seq = " ".join(ign_parts)
+        fea.append(f"    ignore sub @VN_ALL {ign_seq};")
+        fea.append(f"    ignore sub {ign_seq} @VN_ALL;")
+        fea.append(f"    sub {' '.join(parts)};")
+    for sw in CAPS_STOPWORDS:
+        parts = [f"{cmap[ord(sw[0])]}' lookup ToSafeUpper"] + [cmap[ord(c)] for c in sw[1:]]
+        ign_parts = [f"{cmap[ord(sw[0])]}'"] + [cmap[ord(c)] for c in sw[1:]]
+        ign_seq = " ".join(ign_parts)
+        fea.append(f"    ignore sub @VN_ALL {ign_seq};")
+        fea.append(f"    ignore sub {ign_seq} @VN_ALL;")
+        fea.append(f"    sub {' '.join(parts)};")
+    fea.append("  } InhibitCapsStopwords;")
+
+    # --- Phase 8: Vietnamese Full Names (88+ Accented Surnames + ALL CAPS + Unaccented ASCII + Honorifics) ---
+    # First tag spaces immediately preceding known unaccented Vietnamese middle/given words so short ASCII surnames
+    # ("Le", "Do", "Vu", "Ho", "Ton", "Mac") match Vietnamese names ("Le Thi Hoa", "Ton That Tung") but NEVER English ("Do Not", "Mac OS")!
+    fea.append("  lookup MarkAsciiVnNextSpace {")
+    for w in dict.fromkeys(ASCII_VN_NEXT_WORDS):
+        wseq = gname_seq(cmap, w, space_tok=space_g)
+        fea.append(f"    ignore sub {space_g}' {wseq} @VN_ALL;")
+        fea.append(f"    sub {space_g}' lookup ToVNextSpace {wseq};")
+        wup = w.upper()
+        wup_seq = gname_seq(cmap, wup, space_tok=space_g)
+        fea.append(f"    ignore sub {space_g}' {wup_seq} @VN_ALL;")
+        fea.append(f"    sub {space_g}' lookup ToVNextCapsSpace {wup_seq};")
+    fea.append("  } MarkAsciiVnNextSpace;")
+
     fea.append("  lookup DetectNameSurname {")
+    # 1. Accented Title Case surnames (88 surnames)
     for sur in VN_SURNAMES:
         tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
-        # Only trigger when followed by space + capitalized Vietnamese word (not .safe!) or single-letter name (Ý, Á...)
+        if sur.isascii():
+            ign = f"{cmap[ord(sur[0])]}' " + " ".join(cmap[ord(c)] for c in sur[1:])
+            fea.append(f"    ignore sub @VN_ALL {ign};")
         fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_LOWER;")
         fea.append(f"    sub {tagged} {space_g} @VN_SINGLE_NAME;")
+    # 2. Accented ALL CAPS surnames ("NGUYỄN MINH ĐỨC", "TÔN THẤT TÙNG", "TRẦN HẢI PHÒNG")
+    for sur in VN_SURNAMES:
+        sur_up = sur.upper()
+        ign = f"{cmap[ord(sur_up[0])]}' " + " ".join(cmap[ord(c)] for c in sur_up[1:])
+        tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur_up)
+        fea.append(f"    ignore sub @VN_ALL {ign};")
+        fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_UPPER;")
+        fea.append(f"    sub {tagged} {space_g} @VN_SINGLE_NAME;")
+    # 3. Distinct unaccented ASCII surnames ("Nguyen Minh Duc", "NGUYEN MINH DUC")
+    for sur in dict.fromkeys(ASCII_SURNAMES_DISTINCT):
+        if sur in VN_SURNAMES:
+            continue
+        ign = f"{cmap[ord(sur[0])]}' " + " ".join(cmap[ord(c)] for c in sur[1:])
+        tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
+        fea.append(f"    ignore sub @VN_ALL {ign};")
+        fea.append(f"    sub {tagged} {space_g} @VN_UPPER @VN_LOWER;")
+        sur_up = sur.upper()
+        ign_up = f"{cmap[ord(sur_up[0])]}' " + " ".join(cmap[ord(c)] for c in sur_up[1:])
+        tagged_up = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur_up)
+        fea.append(f"    ignore sub @VN_ALL {ign_up};")
+        fea.append(f"    sub {tagged_up} {space_g} @VN_UPPER @VN_UPPER;")
+    # 4. Guarded short/ambiguous ASCII surnames ("Le Thi Hoa", "Do Minh Duc", "Ton That Tung", "LE THI HOA")
+    for sur in dict.fromkeys(ASCII_SURNAMES_GUARDED):
+        if sur in VN_SURNAMES:
+            continue
+        ign = f"{cmap[ord(sur[0])]}' " + " ".join(cmap[ord(c)] for c in sur[1:])
+        tagged = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur)
+        fea.append(f"    ignore sub @VN_ALL {ign};")
+        fea.append(f"    sub {tagged} @SPACE_VNEXT;")
+        sur_up = sur.upper()
+        ign_up = f"{cmap[ord(sur_up[0])]}' " + " ".join(cmap[ord(c)] for c in sur_up[1:])
+        tagged_up = " ".join(f"{cmap[ord(c)]}' lookup ToPiiName" for c in sur_up)
+        fea.append(f"    ignore sub @VN_ALL {ign_up};")
+        fea.append(f"    sub {tagged_up} @SPACE_VNEXT_CAPS;")
     fea.append("  } DetectNameSurname;")
 
-    # Honorific + Capitalized Name ("anh Minh", "chị Hoa", "chị Ý")
+    # Honorific + Capitalized Name ("anh Minh", "chị Hoa", "chị Ý", "CHỊ HOA", "ÔNG TÙNG")
     fea.append("  lookup DetectNameHonorific {")
     for hon in HONORIFIC_PREFIXES:
-        seq = gname_seq(cmap, hon)
+        seq = gname_seq(cmap, hon, space_tok=space_g)
         fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+        fea.append(f"    ignore sub {seq} {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+        fea.append(f"    sub {seq} {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
+    for hon in CAPS_HONORIFIC_PREFIXES:
+        seq = gname_seq(cmap, hon, space_tok=space_g)
+        fea.append(f"    sub {seq} {space_g} @VN_UPPER' lookup ToPiiName @VN_UPPER;")
         fea.append(f"    ignore sub {seq} {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
         fea.append(f"    sub {seq} {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
     fea.append("  } DetectNameHonorific;")
 
-    # Propagate .pii_name across current syllable, then hop across space to next capitalized syllable (up to 4-syllable full names, incl. single-letter Ý/Á!)
-    fea.append("  lookup PropagateNameSyllable1 {")
-    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
-    fea.append("  } PropagateNameSyllable1;")
-    fea.append("  lookup HopNameWord2 {")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
-    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
-    fea.append("  } HopNameWord2;")
-    fea.append("  lookup PropagateNameSyllable2 {")
-    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
-    fea.append("  } PropagateNameSyllable2;")
-    fea.append("  lookup HopNameWord3 {")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
-    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
-    fea.append("  } HopNameWord3;")
-    fea.append("  lookup PropagateNameSyllable3 {")
-    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
-    fea.append("  } PropagateNameSyllable3;")
-    fea.append("  lookup HopNameWord4 {")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
-    fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
-    fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
-    fea.append("  } HopNameWord4;")
-    fea.append("  lookup PropagateNameSyllable4 {")
-    fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
-    fea.append("  } PropagateNameSyllable4;")
+    # Propagate .pii_name across current syllable (Title Case OR ALL CAPS), then hop across space (up to 4 syllables)
+    # Note: Title Case words end in @VN_LOWER_PII so they NEVER hop into ALL CAPS acronyms (CCCD, SĐT, VCB, PDF);
+    # ALL CAPS words end in @VN_UPPER_PII @VN_UPPER_PII so they hop cleanly across ALL CAPS name syllables!
+    for idx in (1, 2, 3, 4):
+        if idx > 1:
+            fea.append(f"  lookup HopNameWord{idx} {{")
+            fea.append(f"    sub @VN_ALL_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_LOWER;")
+            fea.append(f"    sub @VN_UPPER_PII @VN_UPPER_PII {space_g} @VN_UPPER' lookup ToPiiName @VN_UPPER;")
+            fea.append(f"    ignore sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' [@VN_UPPER @VN_LOWER];")
+            fea.append(f"    sub @VN_ALL_PII {space_g} @VN_SINGLE_NAME' lookup ToPiiName;")
+            fea.append(f"  }} HopNameWord{idx};")
+        fea.append(f"  lookup PropagateNameSyllable{idx} {{")
+        fea.append("    sub @VN_ALL_PII @VN_LOWER' lookup ToPiiName;")
+        fea.append("    sub @VN_UPPER_PII @VN_UPPER' lookup ToPiiName;")
+        fea.append(f"  }} PropagateNameSyllable{idx};")
+
+    # Normalize all temporary context-carrying space glyphs back to exact original space / NBSP
+    fea.append("  lookup CleanupSpaces {")
+    for sp in space_gs:
+        for suf in space_tag_suffixes:
+            fea.append(f"    sub {sp}.{suf} by {sp};")
+    fea.append("  } CleanupSpaces;")
+
+    # Expand SPOOF_WORD_MAP into Title Case accented, ALL CAPS accented, Title Case unaccented, and ALL CAPS unaccented
+    expanded_spoof_map = {}
+    for src, dst in SPOOF_WORD_MAP.items():
+        if len(src) != len(dst):
+            continue
+        expanded_spoof_map[src] = dst
+    for src, dst in list(SPOOF_WORD_MAP.items()):
+        if len(src) != len(dst):
+            continue
+        expanded_spoof_map.setdefault(src.upper(), dst.upper())
+        a_src, a_dst = strip_vn_accents(src), strip_vn_accents(dst)
+        if len(a_src) == len(a_dst):
+            expanded_spoof_map.setdefault(a_src, a_dst)
+            expanded_spoof_map.setdefault(a_src.upper(), a_dst.upper())
 
     # Pre-declare single-sub target lookups used by Spoof Vietnamese syllable swaps & Email domain/TLD swaps
-    target_chars = sorted(set("".join(SPOOF_WORD_MAP.values())))
+    target_chars = sorted(set("".join(expanded_spoof_map.values())))
     for ch in target_chars:
         g_dst = cmap[ord(ch)]
         fea.append(f"lookup To_{g_dst} {{ sub @VN_ALL_PII by {g_dst}; }} To_{g_dst};")
@@ -839,11 +1281,11 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
 
     def append_spoof_lookups(lines, indent="  "):
         lines.append(f"{indent}lookup SpoofVNSyllables {{")
-        for src, dst in sorted(SPOOF_WORD_MAP.items(), key=lambda kv: (-len(kv[0]), kv[0])):
+        for src, dst in sorted(expanded_spoof_map.items(), key=lambda kv: (-len(kv[0]), kv[0])):
             if len(src) != len(dst):
                 continue
             ign_parts = [f"{cmap[ord(src[0])]}.pii_name'"] + [f"{cmap[ord(c)]}.pii_name" for c in src[1:]]
-            lines.append(f"{indent}  ignore sub {' '.join(ign_parts)} @VN_LOWER_PII;")
+            lines.append(f"{indent}  ignore sub {' '.join(ign_parts)} @VN_ALL_PII;")
             parts = []
             for s_ch, d_ch in zip(src, dst):
                 s_g = cmap[ord(s_ch)] + ".pii_name"
@@ -925,25 +1367,48 @@ def build_font(variant="default", family="mono", style="regular", write_fea=None
         out_fea.write_text(fea_text, encoding="utf-8")
         print(f"Generated OpenType feature file: {out_fea} ({len(fea_text):,} chars)")
 
-    # 4. Compile .fea into OpenType GSUB table
-    addOpenTypeFeaturesFromString(font, fea_text)
+    # 4. Compile .fea into OpenType GSUB table (reusing compiled raw binary GSUB/GDEF bytes whenever
+    # canonical GIDs 0..K and .fea text match — skips both feaLib AND otTables repack solver!)
+    cache_key = (variant, canonical_prefix, fea_text)
+    cached = _GSUB_CACHE.get(cache_key)
+    if cached is not None:
+        gsub_raw = DefaultTable("GSUB")
+        gsub_raw.data = cached["GSUB"]
+        font["GSUB"] = gsub_raw
+        if cached["GDEF"] is not None:
+            gdef_raw = DefaultTable("GDEF")
+            gdef_raw.data = cached["GDEF"]
+            font["GDEF"] = gdef_raw
+        font.save(str(out_ttf))
+    else:
+        addOpenTypeFeaturesFromString(font, fea_text)
+        font.save(str(out_ttf))
+        saved = TTFont(str(out_ttf), lazy=True)
+        _GSUB_CACHE[cache_key] = {
+            "GSUB": saved.getTableData("GSUB"),
+            "GDEF": saved.getTableData("GDEF") if "GDEF" in saved else None,
+        }
+        saved.close()
 
-    # Save TTF
-    font.save(str(out_ttf))
     ttf_size = out_ttf.stat().st_size
 
-    # Save WOFF2 (Brotli-compressed web font)
-    font.flavor = "woff2"
-    font.save(str(out_woff2))
+    # Save WOFF2 directly from the compiled TTF (0.05s instead of re-running GSUB compiler!)
+    woff2.compress(str(out_ttf), str(out_woff2))
     woff2_size = out_woff2.stat().st_size
 
-    print(f"  TTF:   {out_ttf.name} ({ttf_size / 1024:.1f} KB) | WOFF2: {out_woff2.name} ({woff2_size / 1024:.1f} KB)")
+    tag = "cached" if cached is not None else "compiled"
+    print(f"  [{tag:8s}] TTF: {out_ttf.name} ({ttf_size / 1024:.1f} KB) | WOFF2: {out_woff2.name} ({woff2_size / 1024:.1f} KB)", flush=True)
     return str(out_ttf), str(out_woff2)
 
 
-def _build_task(task):
-    fam_key, style_key, var_key, write_fea = task
-    return build_font(variant=var_key, family=fam_key, style=style_key, write_fea=write_fea)
+_GSUB_CACHE = {}
+
+
+def _build_group(group_tasks):
+    results = []
+    for fam_key, style_key, var_key, write_fea in group_tasks:
+        results.append(build_font(variant=var_key, family=fam_key, style=style_key, write_fea=write_fea))
+    return results
 
 
 if __name__ == "__main__":
@@ -974,24 +1439,31 @@ if __name__ == "__main__":
         )
         sys.exit(2)
 
-    tasks = []
-    for fam_key in sel_families:
-        fam_styles = FAMILIES[fam_key]["styles"]
-        for style_key in sel_styles:
-            if style_key not in fam_styles:
-                continue
-            for var_key in sel_variants:
+    # Group by variant (default / mask / spoof) so each parallel worker maximizes cross-family GSUB cache hits
+    # (only 3 unique cmap glyph-name groups across all 5 families -> 9 total GSUB compiles for all 69 fonts!).
+    groups = []
+    total_tasks = 0
+    for var_key in sel_variants:
+        g = []
+        for fam_key in sel_families:
+            fam_styles = FAMILIES[fam_key]["styles"]
+            for style_key in sel_styles:
+                if style_key not in fam_styles:
+                    continue
                 w_fea = True if write_all_fea else (style_key == "regular")
-                tasks.append((fam_key, style_key, var_key, w_fea))
+                g.append((fam_key, style_key, var_key, w_fea))
+        if g:
+            groups.append(g)
+            total_tasks += len(g)
 
-    print(f"Compiling {len(tasks)} Lexrail font variant(s) across {len(sel_families)} family/families...")
-    if serial or len(tasks) <= 2:
-        for t in tasks:
-            _build_task(t)
+    print(f"Compiling {total_tasks} Lexrail font variant(s) across {len(sel_families)} family/families ({len(groups)} variant workers)...", flush=True)
+    if serial or len(groups) <= 1:
+        for g in groups:
+            _build_group(g)
     else:
-        workers = min(os.cpu_count() or 2, 6, len(tasks))
+        workers = min(os.cpu_count() or 2, len(groups))
         with ProcessPoolExecutor(max_workers=workers) as ex:
-            futs = [ex.submit(_build_task, t) for t in tasks]
+            futs = [ex.submit(_build_group, g) for g in groups]
             for fut in as_completed(futs):
                 fut.result()
-    print(f"\nDone! Compiled {len(tasks)} font variant(s) into {OUT_DIR}")
+    print(f"\nDone! Compiled {total_tasks} font variant(s) into {OUT_DIR}", flush=True)

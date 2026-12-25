@@ -179,6 +179,42 @@ TEST_CASES = [
         "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ ████-███-███.",
         "Hóa đơn số 079094012839, Hợp đồng số 079094012839, liên hệ 0919-618-305.",
     ),
+    (
+        "Hồi quy #14: Tên viết hoa toàn bộ (ALL CAPS) vs ĐƯỜNG / TP. / stopwords",
+        "NGUYỄN MINH ĐỨC TẠI HÀ NỘI SĐT 0987.654.321, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+        "██████ ████ ███ TẠI HÀ NỘI SĐT ████.███.███, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+        "TRƯƠNG TUẤN BẢO TẠI HÀ NỘI SĐT 0980.381.694, ĐƯỜNG NGUYỄN TRÃI và TP. HỒ CHÍ MINH.",
+    ),
+    (
+        "Hồi quy #15: Tên không dấu (ASCII) vs tiếng Anh / địa danh không dấu",
+        "Nguyen Minh Duc, Le Thi Hoa, Ton That Tung vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+        "██████ ████ ███, ██ ███ ███, ███ ████ ████ vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+        "Truong Tuấn Bao, Vu Thu Chi, Bui Khai Phat vs Do Not Disturb, Mac OS, Ho Chi Minh.",
+    ),
+    (
+        "Hồi quy #16: Họ mở rộng ngoài top 40 (Tôn Thất Tùng, Hà Anh Tuấn, Mạc Văn Khoa vs Hà Giang)",
+        "Bệnh nhân Tôn Thất Tùng, Hà Anh Tuấn và Mạc Văn Khoa quê Hà Giang.",
+        "Bệnh nhân ███ ████ ████, ██ ███ ████ và ███ ███ ████ quê Hà Giang.",
+        "Bệnh nhân Bùi Khải Phát, An Hân Dũng và Cao Đức Khôi quê Hà Giang.",
+    ),
+    (
+        "Hồi quy #17: Tên trùng tỉnh/thành phố (Trần Hải Phòng, Nguyễn Thị Hải Phòng vs tại Hải Phòng)",
+        "Trần Hải Phòng và Nguyễn Thị Hải Phòng sống tại Hải Phòng (đường Trần Hải Phòng).",
+        "████ ███ █████ và ██████ ███ ███ █████ sống tại Hải Phòng (đường Trần Hải Phòng).",
+        "Phạm Huy Thành và Trương Thu Huy Thành sống tại Hải Phòng (đường Trần Hải Phòng).",
+    ),
+    (
+        "Hồi quy #18: Số CCCD có khoảng trắng / dấu gạch (3-3-3-3, 3-3-6, 4-4-4) vs Mã đơn",
+        "CCCD: 079 094 012 839 | 079-094-012-839 | 0790 9401 2839 | 079 094 012839 | Mã đơn: 079 094 012 839.",
+        "CCCD: ███ ███ ███ ███ | ███-███-███-███ | ████ ████ ████ | ███ ███ ██████ | Mã đơn: 079 094 012 839.",
+        "CCCD: 079 021 749 562 | 079-021-749-562 | 0790 2174 9562 | 079 021 749562 | Mã đơn: 079 094 012 839.",
+    ),
+    (
+        "Hồi quy #19: Chức danh + tổ chức (Chủ cửa hàng Lê Thị Hoa, Giám đốc công ty...) vs tên cơ sở",
+        "Chủ cửa hàng Lê Thị Hoa, CHỦ CỬA HÀNG LÊ THỊ HOA, Giám đốc công ty Nguyễn Văn An tại cửa hàng Lê Thị Hoa.",
+        "Chủ cửa hàng ██ ███ ███, CHỦ CỬA HÀNG ██ ███ ███, Giám đốc công ty ██████ ███ ██ tại cửa hàng Lê Thị Hoa.",
+        "Chủ cửa hàng Vũ Thu Chi, CHỦ CỬA HÀNG VŨ THU CHI, Giám đốc công ty Trương Đức My tại cửa hàng Lê Thị Hoa.",
+    ),
 ]
 
 
