@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Lexrail ScreenShield",
+  "version": "0.1.0",
+  "description": "Che hoặc giả lập tên, SĐT, CCCD, STK tiếng Việt 1 chạm khi chia sẻ màn hình, quay demo — xử lý 100% cục bộ.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Lexrail ScreenShield (Alt+Shift+P)",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "commands": {
+    "toggle-shield": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P"
+      },
+      "description": "Bật/tắt chế độ che PII trên tab hiện tại"
+    },
+    "cycle-mode": {
+      "suggested_key": {
+        "default": "Alt+Shift+M",
+        "mac": "Alt+Shift+M"
+      },
+      "description": "Đổi nhanh chế độ (Mask / Spoof / Audit / Tắt)"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["fonts/*.woff2"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

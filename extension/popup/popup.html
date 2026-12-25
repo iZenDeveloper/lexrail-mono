@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lexrail ScreenShield</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <img src="../icons/icon-32.png" width="24" height="24" alt="" class="logo">
+      <div>
+        <div class="title">Lexrail ScreenShield</div>
+        <div class="host" id="hostLabel">Đang tải…</div>
+      </div>
+    </div>
+    <span class="pill" id="statusPill">TẮT</span>
+  </header>
+
+  <div class="banner" id="restrictedBanner" hidden>
+    Trang này thuộc hệ thống trình duyệt hoặc không hỗ trợ che chữ (chỉ chạy trên trang <code>http://</code> và <code>https://</code>).
+  </div>
+
+  <main id="controlsWrap">
+    <section class="block">
+      <div class="lbl">Chế độ hiển thị</div>
+      <div class="mode-grid" role="group" aria-label="Chế độ hiển thị">
+        <button type="button" class="mode-btn" data-mode="off" aria-pressed="true">
+          <span class="m-name">Tắt</span>
+          <span class="m-sub">Chữ gốc</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="mask" aria-pressed="false">
+          <span class="m-name">Che kín</span>
+          <span class="m-sub">████</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="spoof" aria-pressed="false">
+          <span class="m-name">Giả lập</span>
+          <span class="m-sub">Tên/số giả</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="audit" aria-pressed="false">
+          <span class="m-name">Soi PII</span>
+          <span class="m-sub">Gạch chân</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="lbl">Bộ chữ</div>
+      <div class="seg" role="group" aria-label="Bộ chữ">
+        <button type="button" class="seg-btn" data-family="sans" aria-pressed="true">Sans</button>
+        <button type="button" class="seg-btn" data-family="viet" aria-pressed="false">Viet</button>
+        <button type="button" class="seg-btn" data-family="code" aria-pressed="false">Code</button>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="lbl-row">
+        <span class="lbl">Phạm vi bảo vệ</span>
+        <span class="hint" id="regionCountHint">Toàn trang</span>
+      </div>
+      <div class="seg seg-2" role="group" aria-label="Phạm vi bảo vệ">
+        <button type="button" class="seg-btn" data-scope="page" aria-pressed="true">Toàn trang</button>
+        <button type="button" class="seg-btn" data-scope="regions" aria-pressed="false" id="scopeRegionsBtn">Chỉ vùng chọn (0)</button>
+      </div>
+
+      <div class="picker-row">
+        <button type="button" class="act-btn" id="pickTextBtn">+ Chọn vùng che chữ</button>
+        <button type="button" class="act-btn act-blur" id="pickBlurBtn">+ Làm mờ ảnh/vùng</button>
+      </div>
+
+      <ul class="sel-list" id="selectorList" aria-label="Danh sách vùng đã lưu"></ul>
+    </section>
+
+    <section class="block switches">
+      <label class="sw-row" for="autoProtectChk">
+        <span class="sw-text">
+          <span class="sw-title">Luôn bảo vệ trang này</span>
+          <span class="sw-desc">Tự che ngay khi tải lại trang (chỉ xin quyền domain này)</span>
+        </span>
+        <input id="autoProtectChk" type="checkbox" role="switch" switch class="sw">
+      </label>
+
+      <label class="sw-row" for="showIndicatorChk">
+        <span class="sw-text">
+          <span class="sw-title">Hiện thanh báo đang che</span>
+          <span class="sw-desc">Viền mảnh 2px + nhãn nhỏ ở góc dưới màn hình</span>
+        </span>
+        <input id="showIndicatorChk" type="checkbox" role="switch" switch class="sw" checked>
+      </label>
+
+      <label class="sw-row" for="tableNowrapChk">
+        <span class="sw-text">
+          <span class="sw-title">Giữ gọn 1 dòng trong bảng</span>
+          <span class="sw-desc">Tránh ngắt dòng làm hở tên hoặc số trong cột hẹp</span>
+        </span>
+        <input id="tableNowrapChk" type="checkbox" role="switch" switch class="sw">
+      </label>
+    </section>
+
+    <div class="feedback" id="feedbackMsg" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <footer class="ftr">
+    <div class="keys">
+      <kbd>Alt+Shift+P</kbd> Bật/Tắt &nbsp;·&nbsp; <kbd>Alt+Shift+M</kbd> Đổi chế độ
+    </div>
+    <div class="note">100% cục bộ · Không đọc &lt;canvas&gt;/ảnh — dùng <b>Làm mờ ảnh/vùng</b></div>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
